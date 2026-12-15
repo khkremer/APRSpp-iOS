@@ -10,6 +10,7 @@ struct APRSppApp: App {
         WindowGroup {
             ContentView()
                 .environment(appDelegate.engine)
+                .onOpenURL { appDelegate.engine.open(url: $0) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { appDelegate.engine.becameActive() }
                     if phase == .background { appDelegate.engine.saveHistory(force: true) }
@@ -87,6 +88,11 @@ struct ContentView: View {
             }
         }
         .onChange(of: engine.mapFocus) { _, call in if call != nil { tab = .map } }
+        .confirmationDialog("Send emergency beacons?", isPresented: Binding(get: { engine.askEmergency }, set: { engine.askEmergency = $0 }), titleVisibility: .visible) {
+            Button("Start emergency beacons", role: .destructive) { engine.setEmergency(true); tab = .map }
+        } message: {
+            Text("Your position goes out every minute with the Mic-E EMERGENCY status, and every station and APRS client nearby is alerted. Use it only when life or property is in danger.")
+        }
         .onChange(of: engine.showPeer) { _, peer in
             guard let peer else { return }
             openMessages(peer)

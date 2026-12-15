@@ -4,6 +4,7 @@ import CoreLocation
 import Foundation
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// A station (or object) last heard, as the map shows it.
 struct Station: Identifiable, Equatable, Codable {
@@ -218,6 +219,7 @@ final class Engine {
                 n += 1
                 self.pump()
                 if n % 60 == 0 { self.saveHistory() }
+                if n % 5 == 0 { self.updateWidget() }
                 if n % 15 == 0 { self.checkTimedBeacon(); self.objectTick() }
                 // The server sends a comment line every 20 s or so; silence for much longer means the link is
                 // dead (the app was suspended, or the network changed under it).
@@ -825,6 +827,47 @@ final class Engine {
         out.append("== Recent notes ==")
         out.append(contentsOf: log.prefix(12).reversed())
         diag = out
+    }
+
+    // MARK: - Widget
+
+    private var lastWidget: Data?
+    /// The widget's emergency button: show the confirmation.
+    var askEmergency = false
+
+    /// Writes what the widget shows when it changed, and asks it to redraw.
+    private func updateWidget() {
+        let last = book.messages.last { !$0.outgoing && $0.state == .received && !$0.text.hasPrefix("📍") }
+        let window = TimeInterval(30 * 60)
+        let now = Date()
+        let on = friends.filter { $0.lastHeard.map { now.timeIntervalSince($0) < window } ?? false }.map { f -> (String, Double?) in
+            let call = f.heardAs.isEmpty ? f.call : f.heardAs
+            let d = stations[call].flatMap { s in myPosition.map { $0.distance(from: s.location) } }
+            return ((f.name.isEmpty ? call : f.name) + (stations[call].flatMap { distanceText(myPosition, $0) }.map { " " + $0 } ?? ""), d)
+        }.sorted { ($0.1 ?? .infinity) < ($1.1 ?? .infinity) }.map(\.0)
+        var s = WidgetSnapshot(radioUp: radioUp, radioConfigured: config.radioOn, internetUp: { if case .connected = isState { return true }; return false }(),
+                               lastFrom: last.map { m in m.sender.map { "\($0) in \(Room.title(m.peer))" } ?? show(m.peer) },
+                               lastText: last?.text, lastTime: last?.time, lastPeer: last?.peer, friendsOn: on, unread: book.unread(), emergency: config.emergency)
+        s.updated = .distantPast   // not part of the comparison
+        guard let d = try? JSONEncoder().encode(s), d != lastWidget else { return }
+        lastWidget = d
+        s.updated = now
+        s.save()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Links from the widget: aprspp://messages/PEER, aprspp://emergency.
+    func open(url: URL) {
+        guard url.scheme == "aprspp" else { return }
+        switch url.host {
+        case "messages":
+            let peer = url.path.removingPercentEncoding?.trimmingCharacters(in: CharacterSet(charactersIn: "/")) ?? ""
+            showPeer = peer.isEmpty ? nil : peer
+        case "emergency":
+            // Already on: opening the app shows the red banner on the map. Off: ask first, never start by itself.
+            if !config.emergency { askEmergency = true }
+        default: break
+        }
     }
 
     // MARK: - History

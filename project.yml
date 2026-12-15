@@ -15,8 +15,12 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Shared
     dependencies:
       - package: APRSCore
+      - target: APRSWidget
+    entitlements:
+      path: App/APRSpp.entitlements
     settings:
       base:
         PRODUCT_NAME: APRSpp
@@ -40,6 +44,9 @@ targets:
         NSMicrophoneUsageDescription: APRS++ listens to your radio through an audio interface (such as a Digirig) to receive APRS packets.
         NSLocationWhenInUseUsageDescription: APRS++ uses your location to show stations near you and, when you turn beaconing on, to send your position.
         ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: radio.k5khk.aprspp
+            CFBundleURLSchemes: [aprspp]
         UIBackgroundModes:
           - audio
           - bluetooth-central
@@ -48,3 +55,29 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+
+  APRSWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    entitlements:
+      path: Widget/APRSWidget.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: radio.k5khk.aprspp.widget
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        DEVELOPMENT_TEAM: 3J62X4A94X
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: APRS++ Widget
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
