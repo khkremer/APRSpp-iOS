@@ -125,6 +125,23 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    Picker("Beacons use", selection: $engine.config.positionSource) {
+                        Text("Phone GPS").tag("phone"); Text("Radio GPS").tag("radio"); Text("Set on the map").tag("map")
+                    }
+                    LabeledContent("Now", value: engine.positionText)
+                    if let p = engine.myPosition {
+                        LabeledContent("Position", value: String(format: "%.5f, %.5f", p.coordinate.latitude, p.coordinate.longitude)
+                                       + " · " + Maidenhead.locator(lat: p.coordinate.latitude, lon: p.coordinate.longitude))
+                    }
+                } header: { Text("Position") } footer: {
+                    switch engine.config.positionSource {
+                    case "map": Text("Long-press the map and choose \"Set my location here\". Good for a fixed station indoors.")
+                    case "radio": Text("The radio's GPS, read every 10 s (radio protocol only; turn its GPS on in Settings → Radio). The phone's GPS fills in when the radio has no fix.")
+                    default: Text("The phone's GPS.")
+                    }
+                }
+
+                Section {
                     Toggle(isOn: Binding(get: { engine.config.emergency }, set: { on in if on { confirmEmergency = true } else { engine.setEmergency(false) } })) {
                         Label("Emergency", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                     }

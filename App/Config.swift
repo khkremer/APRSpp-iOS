@@ -34,6 +34,15 @@ struct Config: Codable, Equatable {
     var muted: [String] = []
     var blocked: [String] = []
 
+    /// Where beacons get our position: "phone", "radio" (its GPS, radio protocol only) or "map" (a fixed spot).
+    var positionSource = "phone"
+    var fixedLat: Double?
+    var fixedLon: Double?
+    /// The radio's positioning-system setting to restore when its GPS is turned back on (7: GPS, BeiDou, GLONASS).
+    var radioGpsSystems = 7
+    /// Relay other stations' packets on the radio: "off", "fillin" (WIDE1-1) or "wide" (also WIDE2-N).
+    var digipeater = "off"
+
     /// Days to keep stations, weather, telemetry and the packet log (tracks: a day at most).
     var keepDays = 7
 
@@ -97,6 +106,11 @@ struct Config: Codable, Equatable {
         qrxAutoPull = v(.qrxAutoPull, d.qrxAutoPull)
         emergency = v(.emergency, d.emergency)
         keepDays = v(.keepDays, d.keepDays)
+        positionSource = v(.positionSource, d.positionSource)
+        fixedLat = v(.fixedLat, d.fixedLat)
+        fixedLon = v(.fixedLon, d.fixedLon)
+        radioGpsSystems = v(.radioGpsSystems, d.radioGpsSystems)
+        digipeater = v(.digipeater, d.digipeater)
         retryWhenHeard = v(.retryWhenHeard, d.retryWhenHeard)
         friendAlerts = v(.friendAlerts, d.friendAlerts)
         friendGapMin = v(.friendGapMin, d.friendGapMin)

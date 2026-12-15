@@ -106,3 +106,14 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Tapping a station draws its route (orange dashes): through the digipeaters to you, or to its iGate
 - [ ] Quit and relaunch: stations, tracks and the packet list are still there
 - [ ] Settings → History: keep-days stepper; Clear stations and packets / everything
+
+## Position source, digipeater, objects
+- [ ] Long-press the map → "Set my location here": purple pin; Settings → Position shows "Set on the map"; beacons use that spot
+- [ ] Settings → Position → Phone GPS goes back to GPS
+- [ ] Radio GPS (radio protocol): Settings → Radio → "Radio's GPS" switch turns it on/off (check the radio's menu); "GPS fix" shows locked outdoors
+- [ ] Position source "Radio GPS": beacons use the radio's fix (move the phone away from the radio's spot, or compare on aprs.fi); falls back to the phone without a fix
+- [ ] Digipeater Fill-in: a handheld with WIDE1-1 nearby gets relayed (Packets shows TX RF with your call in the path); relay count rises
+- [ ] Digipeater doesn't relay the same packet twice, nor our own
+- [ ] Long-press → Place an object: appears on aprs.fi as an object; orange-ringed on our map; re-sent at the interval
+- [ ] Objects chip → swipe Remove: killed reports go out (3, 30 s apart) and it disappears from aprs.fi
+- [ ] Object with an expiry: removed by itself at that time

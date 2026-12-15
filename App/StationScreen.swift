@@ -69,7 +69,7 @@ struct StationScreen: View {
                     LabeledContent("Heard", value: s.lastHeard.formatted(.relative(presentation: .named)) + (s.via == "RF" ? " · on your radio" : " · over the internet"))
                     Text(routeText(s)).font(.subheadline)
                     LabeledContent("Position", value: String(format: "%.5f, %.5f", s.lat, s.lon) + " · " + Maidenhead.locator(lat: s.lat, lon: s.lon))
-                    if let d = distanceText(engine.location.last, s) { LabeledContent("From you", value: d) }
+                    if let d = distanceText(engine.myPosition, s) { LabeledContent("From you", value: d) }
                     if !s.isWeather, let k = s.speedKnots, k > 0 {
                         LabeledContent("Moving", value: "\(Int((Double(k) * 1.15078).rounded())) mph, heading \(s.courseDeg ?? 0)°")
                     }
@@ -228,7 +228,7 @@ struct StationsScreen: View {
     @State private var selected: String?
 
     var body: some View {
-        let me = engine.location.last
+        let me = engine.myPosition
         let list = engine.stations.values.filter { s in
             (query.isEmpty || s.id.localizedCaseInsensitiveContains(query) || engine.show(s.id).localizedCaseInsensitiveContains(query))
                 && (only == "rf" ? s.via == "RF" : only == "wx" ? s.isWeather : true)

@@ -9,6 +9,9 @@ struct MapScreen: View {
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selected: Station?
     @State private var beaconMessage: String?
+    @State private var pressedAt: CLLocationCoordinate2D?
+    @State private var objectAt: CLLocationCoordinate2D?
+    @State private var objectList = false
     @AppStorage("mapTrails") private var trails = true
     @AppStorage("mapDirect") private var direct = false
     @AppStorage("mapRfOnly") private var rfOnly = false
@@ -22,6 +25,7 @@ struct MapScreen: View {
                 }
                 .background(.red).foregroundStyle(.white)
             }
+            MapReader { proxy in
             Map(position: $camera) {
                 UserAnnotation()
                 if trails {
@@ -30,7 +34,7 @@ struct MapScreen: View {
                             .stroke(.blue.opacity(0.6), lineWidth: 3)
                     }
                 }
-                if direct, let me = engine.location.last {
+                if direct, let me = engine.myPosition {
                     // Stations heard directly on the radio (no digipeater).
                     ForEach(visible.filter { $0.via == "RF" && Path.route($0.path).direct }) { s in
                         MapPolyline(coordinates: [me.coordinate, s.coordinate]).stroke(.green.opacity(0.7), lineWidth: 2)
@@ -48,6 +52,25 @@ struct MapScreen: View {
                         .buttonStyle(.plain)
                     }
                 }
+                ForEach(engine.objects.filter { $0.killsLeft == 0 }) { o in
+                    Annotation(o.name, coordinate: CLLocationCoordinate2D(latitude: o.lat, longitude: o.lon), anchor: .center) {
+                        Button { objectList = true } label: {
+                            Text(o.emoji).font(.title2).padding(2).overlay(Circle().stroke(.orange, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                if engine.config.positionSource == "map", let lat = engine.config.fixedLat, let lon = engine.config.fixedLon {
+                    Marker("My set location", systemImage: "mappin", coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)).tint(.purple)
+                }
+            }
+            // Long-press: set my location here, or place an object.
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.6).sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+                    .onEnded { v in
+                        if case .second(true, let drag?) = v, let c = proxy.convert(drag.location, from: .local) { pressedAt = c }
+                    }
+            )
             }
             .mapControls {
                 MapUserLocationButton()
@@ -59,6 +82,7 @@ struct MapScreen: View {
                     chip("Trails", $trails)
                     chip("Heard direct", $direct)
                     chip("Radio only", $rfOnly)
+                    chip("Objects (\(engine.objects.filter { $0.killsLeft == 0 }.count))", .constant(false)) { objectList = true }
                 }
                 .padding(8)
             }
@@ -79,6 +103,18 @@ struct MapScreen: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .confirmationDialog(pressedAt.map { String(format: "%.5f, %.5f", $0.latitude, $0.longitude) } ?? "",
+                            isPresented: Binding(get: { pressedAt != nil }, set: { if !$0 { pressedAt = nil } }), titleVisibility: .visible) {
+            Button("Set my location here") { if let p = pressedAt { engine.setMapLocation(p) } }
+            Button("Place an object here…") { objectAt = pressedAt }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A set location is used for beacons instead of GPS (Settings → Position to go back).")
+        }
+        .sheet(item: Binding(get: { objectAt.map { Coord(c: $0) } }, set: { objectAt = $0?.c })) { p in
+            PlaceObjectSheet(at: p.c)
+        }
+        .sheet(isPresented: $objectList) { ObjectsSheet() }
         .onChange(of: engine.mapFocus) { _, call in
             guard let call, let s = engine.stations[call] else { return }
             engine.mapFocus = nil
@@ -107,16 +143,105 @@ extension MapScreen {
         let r = Path.route(s.path)
         var pts = [s.coordinate]
         for h in r.hops { if let d = engine.stations[h] { pts.append(d.coordinate) } }
-        if s.via == "RF", let me = engine.location.last { pts.append(me.coordinate) }
+        if s.via == "RF", let me = engine.myPosition { pts.append(me.coordinate) }
         else if let g = r.igate, let gs = engine.stations[g] { pts.append(gs.coordinate) }
         return pts.count > 1 ? pts : nil
     }
 
-    private func chip(_ label: String, _ on: Binding<Bool>) -> some View {
-        Button { on.wrappedValue.toggle() } label: {
+    private func chip(_ label: String, _ on: Binding<Bool>, action: (() -> Void)? = nil) -> some View {
+        Button { if let action { action() } else { on.wrappedValue.toggle() } } label: {
             Text(label).font(.caption.bold()).padding(.horizontal, 10).padding(.vertical, 5)
                 .background(on.wrappedValue ? Color.accentColor : Color(.systemBackground).opacity(0.85), in: Capsule())
                 .foregroundStyle(on.wrappedValue ? .white : .primary)
         }
+    }
+}
+
+private struct Coord: Identifiable { let c: CLLocationCoordinate2D; var id: String { "\(c.latitude),\(c.longitude)" } }
+
+/// Place an object at a point: name, symbol, note, how long it stays, how often it's sent.
+struct PlaceObjectSheet: View {
+    @Environment(Engine.self) private var engine
+    @Environment(\.dismiss) private var dismiss
+    let at: CLLocationCoordinate2D
+    @State private var name = ""
+    @State private var note = ""
+    @State private var symbol = "/."
+    @State private var hours: Int? = 4
+    @State private var useDate = false
+    @State private var until = Date().addingTimeInterval(4 * 3600)
+    @State private var interval = 10
+
+    var body: some View {
+        let clean = String(name.uppercased().filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == " " }.prefix(9)).trimmingCharacters(in: .whitespaces)
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name (up to 9 characters)", text: $name).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    TextField("Note (up to 43 characters)", text: $note)
+                } footer: { Text(String(format: "%.5f, %.5f · shown on everyone's map, e.g. SHELTER3, ROADBLOCK", at.latitude, at.longitude)) }
+                Picker("Symbol", selection: $symbol) {
+                    ForEach(MyObject.symbols, id: \.0) { s, label in
+                        let c = Array(s)
+                        Text(Symbols.emoji(table: c[0], symbol: c[1]) + " " + label).tag(s)
+                    }
+                }
+                Section("Remove it") {
+                    Picker("After", selection: $hours) {
+                        ForEach([1, 4, 12, 24, 72], id: \.self) { h in Text(h < 24 ? "\(h) h" : "\(h / 24) day\(h > 24 ? "s" : "")").tag(Int?.some(h)) }
+                        Text("Only when I remove it").tag(Int?.none)
+                    }
+                    .disabled(useDate)
+                    Toggle("At a date and time", isOn: $useDate)
+                    if useDate { DatePicker("When", selection: $until, in: Date()...) }
+                }
+                Picker("Send it every", selection: $interval) { ForEach([5, 10, 30], id: \.self) { Text("\($0) min").tag($0) } }
+                if !engine.canSend { Text("Sending is off: it's saved and goes out once sending is on.").foregroundStyle(.red).font(.caption) }
+            }
+            .navigationTitle("Place an object")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Place") {
+                        let expires = useDate ? until : hours.map { Date().addingTimeInterval(Double($0) * 3600) }
+                        engine.placeObject(MyObject(name: clean, lat: at.latitude, lon: at.longitude, symbol: symbol,
+                                                    comment: String(note.prefix(43)), expires: expires, intervalMin: interval))
+                        dismiss()
+                    }
+                    .disabled(clean.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+struct ObjectsSheet: View {
+    @Environment(Engine.self) private var engine
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(engine.objects) { o in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(o.emoji)  \(o.name)").font(.headline)
+                        if !o.comment.isEmpty { Text(o.comment).font(.subheadline) }
+                        Text(status(o)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .swipeActions {
+                        if o.killsLeft == 0 { Button("Remove", role: .destructive) { engine.removeObject(o.id) } }
+                    }
+                }
+            }
+            .overlay { if engine.objects.isEmpty { ContentUnavailableView("No objects", systemImage: "mappin.slash", description: Text("Long-press the map to place one.")) } }
+            .navigationTitle("Your objects")
+            .toolbar { Button("Close") { dismiss() } }
+        }
+    }
+
+    private func status(_ o: MyObject) -> String {
+        if o.killsLeft > 0 { return "Being removed from everyone's maps…" }
+        let sent = o.lastSent.map { "sent " + $0.formatted(.relative(presentation: .named)) } ?? "not sent yet"
+        let until = o.expires.map { "until " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "until you remove it"
+        return "Every \(o.intervalMin) min · \(sent) · \(until). Swipe to remove."
     }
 }

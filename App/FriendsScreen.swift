@@ -53,7 +53,7 @@ struct FriendsScreen: View {
     private func heard(_ f: Friend) -> String {
         guard let t = f.lastHeard else { return "Not heard yet" }
         var s = "\(f.heardAs.isEmpty ? f.call : f.heardAs) · \(t.formatted(.relative(presentation: .named))) · \(f.via == "RF" ? "radio" : "internet")"
-        if let st = engine.stations[f.heardAs], let me = engine.location.last {
+        if let st = engine.stations[f.heardAs], let me = engine.myPosition {
             let miles = me.distance(from: CLLocation(latitude: st.lat, longitude: st.lon)) / 1609.34
             s += String(format: " · %.1f mi", miles)
         }

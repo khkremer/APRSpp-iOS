@@ -186,8 +186,11 @@ final class Engine {
         location.setFast(config.beaconMode == "smart" || config.emergency)
         location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
-            self?.updateFilter()
-            self?.checkSmartBeacon(loc)
+            guard let self else { return }
+            // The spot set on the map wins; the radio's GPS, when it's the source and has a fresh fix, too.
+            guard self.config.positionSource == "phone" || (self.config.positionSource == "radio" && !self.radioFixFresh) else { return }
+            self.updateFilter()
+            self.checkSmartBeacon(loc)
         }
         location.start()
         bluetooth.onStateChange = { [weak self] in
@@ -206,7 +209,7 @@ final class Engine {
                 n += 1
                 self.pump()
                 if n % 60 == 0 { self.saveHistory() }
-                if n % 15 == 0 { self.checkTimedBeacon() }
+                if n % 15 == 0 { self.checkTimedBeacon(); self.objectTick() }
                 // The server sends a comment line every 20 s or so; silence for much longer means the link is
                 // dead (the app was suspended, or the network changed under it).
                 if n % 30 == 0, case .connected = self.isState, Date().timeIntervalSince(self.lastLineAt) > 90 {
@@ -275,7 +278,7 @@ final class Engine {
     }
 
     private func currentFilter() -> String {
-        let loc = location.last?.coordinate
+        let loc = myPosition?.coordinate
         // b/ follows friends wherever they are.
         return AprsIs.filter(callsign: config.callsign, lat: loc?.latitude, lon: loc?.longitude, rangeKm: config.rangeKm,
                              friends: friends.map { ($0.call, $0.exact) })
@@ -415,12 +418,55 @@ final class Engine {
             note("Radio: firmware \(dev.softVer), \(channels.count) channels, battery \(info.batteryPct.map { "\($0)%" } ?? "?")")
         }
         await applyDataChannel(link)
+        var n = 0
         while radioLink === link && !link.closed {
-            try? await Task.sleep(for: .seconds(60))
+            try? await Task.sleep(for: .seconds(10))
             guard radioLink === link else { return }
+            n += 1
+            if config.positionSource == "radio" { await readRadioPosition(link) }
+            guard n % 6 == 0 else { continue }
             if let pct = await readBattery(link) { radioInfo?.batteryPct = pct }
             if let d = await link.ask(Benshi.GET_HT_STATUS), let st = RadioStatus.parse(d) { radioInfo?.status = st }
         }
+    }
+
+    private func readRadioPosition(_ link: RadioLink) async {
+        guard let r = await link.request(Benshi.GET_POSITION) else { return }
+        let p = r.first == 0 ? RadioPosition.parse(Array(r.dropFirst())) : nil
+        radioInfo?.position = p
+        guard let p else { return }
+        let speed = p.speedKmh.map { Double($0) / 3.6 } ?? -1
+        radioFix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), altitude: Double(p.altitudeM ?? 0),
+                              horizontalAccuracy: Double(p.accuracyM ?? 10), verticalAccuracy: p.altitudeM == nil ? -1 : 10,
+                              course: p.heading.map(Double.init) ?? -1, speed: speed, timestamp: Date())
+        updateFilter()
+        if let f = radioFix { checkSmartBeacon(f) }
+    }
+
+    /// Turns the radio's GPS on or off: reads its settings, changes only the GPS field, writes them back and reads
+    /// them again to check. Returns a message for the user.
+    func setRadioGps(_ on: Bool) async -> String {
+        guard let l = radioLink, config.radioProtocol == .benshi else { return "Needs the radio connected with the radio protocol." }
+        guard let cur = await l.ask(Benshi.READ_SETTINGS).flatMap(RadioSettings.parse) else { return "Couldn't read the radio's settings; try again." }
+        if cur.gpsOn == on { radioInfo?.settings = cur; return "The radio's GPS is already \(on ? "on" : "off")." }
+        if cur.gpsOn { config.radioGpsSystems = cur.positioningSystem }
+        let target = on ? ((1...15).contains(config.radioGpsSystems) ? config.radioGpsSystems : 7) : 0
+        let want = cur.withPositioningSystem(target)
+        var w = await l.request(Benshi.WRITE_SETTINGS, want.raw)
+        // benlink writes the 22-byte layout; the UV-PRO reads out 26. Send what it gave us, or 22 if it refuses that.
+        if w?.first != 0 && want.raw.count > RadioSettings.SIZE { w = await l.request(Benshi.WRITE_SETTINGS, Array(want.raw.prefix(RadioSettings.SIZE))) }
+        guard w?.first == 0 else { return "The radio refused the change (status \(w?.first.map(String.init) ?? "none")). Nothing was changed." }
+        try? await Task.sleep(for: .milliseconds(500))
+        guard let after = await l.ask(Benshi.READ_SETTINGS).flatMap(RadioSettings.parse) else {
+            return "Sent, but couldn't read the settings back to check. Look at the radio's GPS menu."
+        }
+        radioInfo?.settings = after
+        let others = SettingsFields.diff(want.raw, after.raw).filter { $0.field != "positioning_system" }
+        let msg = after.positioningSystem != target ? "The radio didn't take the change (GPS setting is \(after.positioningSystem))."
+            : !others.isEmpty ? "GPS turned \(on ? "on" : "off"), but other settings also differ: " + others.map(\.field).joined(separator: ", ")
+            : "The radio's GPS is now \(on ? "on" : "off")."
+        note("Radio GPS: \(msg)")
+        return msg
     }
 
     private func readBattery(_ link: RadioLink) async -> Int? {
@@ -534,6 +580,106 @@ final class Engine {
         book.send(to: peer, text: text, maxLength: maxLength(peer), now: Date())
         book.save()
         pump()
+    }
+
+    // MARK: - Position source, digipeater, objects
+
+    /// The radio's last GPS fix (radio protocol, when it's the position source).
+    private(set) var radioFix: CLLocation?
+    private var radioFixFresh: Bool { radioFix.map { Date().timeIntervalSince($0.timestamp) < 60 } ?? false }
+
+    /// The position beacons, filters and distances use: the spot set on the map, the radio's GPS (falling back to the
+    /// phone's when it has no fresh fix), or the phone's.
+    var myPosition: CLLocation? {
+        switch config.positionSource {
+        case "map":
+            guard let lat = config.fixedLat, let lon = config.fixedLon else { return location.last }
+            return CLLocation(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon), altitude: 0, horizontalAccuracy: 0,
+                              verticalAccuracy: -1, course: -1, speed: -1, timestamp: Date())
+        case "radio": return radioFixFresh ? radioFix : location.last
+        default: return location.last
+        }
+    }
+
+    /// Where the position comes from right now, in words.
+    var positionText: String {
+        switch config.positionSource {
+        case "map": return config.fixedLat == nil ? "Set on the map (not set yet: long-press the map)" : "Set on the map"
+        case "radio": return radioFixFresh ? "Radio GPS" : "Radio GPS (no fresh fix: using the phone's)"
+        default: return "Phone GPS"
+        }
+    }
+
+    /// "Set my location here": beacons use this spot instead of any GPS.
+    func setMapLocation(_ c: CLLocationCoordinate2D) {
+        config.fixedLat = (c.latitude * 100000).rounded() / 100000
+        config.fixedLon = (c.longitude * 100000).rounded() / 100000
+        config.positionSource = "map"
+        updateFilter()
+    }
+
+    private var relayed: [String: Date] = [:]
+    /// Packets relayed since the app started.
+    private(set) var relayCount = 0
+
+    /// Relays a packet heard on the radio, if the digipeater is on and the path asks for it.
+    private func digipeat(_ frame: Ax25Frame) {
+        let mode = Digipeater.mode(config.digipeater)
+        guard mode != .off, canSend, let link = radioLink, !link.closed,
+              let out = Digipeater.relay(frame, myCall: myCall, mode: mode) else { return }
+        let now = Date()
+        let key = frame.source + ">" + frame.dest + ":" + frame.infoText
+        relayed = relayed.filter { now.timeIntervalSince($0.value) < 30 }
+        guard relayed[key] == nil else { return }
+        relayed[key] = now
+        do {
+            try link.send(out)
+            relayCount += 1
+            addPacket(PacketEntry(time: now, via: "TX RF", packet: Aprs.parse(out), line: out.toTnc2()))
+        } catch {
+            note("Digipeat failed: \(error)")
+        }
+    }
+
+    private(set) var objects: [MyObject] = MyObject.load()
+
+    /// Places an object and sends it right away (when we can; otherwise at the next chance).
+    func placeObject(_ o: MyObject) {
+        var o = o
+        if !transmit(o.report(live: true)).isEmpty { o.lastSent = Date() }
+        objects.append(o)
+        MyObject.save(objects)
+    }
+
+    /// Takes an object off the map: "killed" reports (three, 30 s apart) so other stations drop it too.
+    func removeObject(_ id: UUID) {
+        guard let i = objects.firstIndex(where: { $0.id == id }) else { return }
+        if objects[i].lastSent == nil { objects.remove(at: i); MyObject.save(objects); return }   // never went out
+        let sent = !transmit(objects[i].report(live: false)).isEmpty
+        objects[i].killsLeft = sent ? 2 : 3
+        if sent { objects[i].lastSent = Date() }
+        MyObject.save(objects)
+    }
+
+    /// Every 15 s: resend objects when due, expire them, and finish removals.
+    private func objectTick() {
+        let now = Date()
+        var changed = false
+        for o in objects {
+            guard let i = objects.firstIndex(where: { $0.id == o.id }) else { continue }
+            if o.killsLeft > 0 {
+                guard now.timeIntervalSince(o.lastSent ?? .distantPast) >= 30, canSend else { continue }
+                let sent = !transmit(o.report(live: false)).isEmpty
+                let left = sent ? o.killsLeft - 1 : o.killsLeft
+                if left <= 0 { objects.remove(at: i) } else { objects[i].killsLeft = left; if sent { objects[i].lastSent = now } }
+                changed = true
+            } else if let e = o.expires, now >= e {
+                removeObject(o.id)
+            } else if now.timeIntervalSince(o.lastSent ?? .distantPast) >= Double(o.intervalMin * 60), canSend {
+                if !transmit(o.report(live: true)).isEmpty { objects[i].lastSent = now; changed = true }
+            }
+        }
+        if changed { MyObject.save(objects) }
     }
 
     // MARK: - History
@@ -677,7 +823,7 @@ final class Engine {
     func setProximity(_ call: String, miles: Int?) { config.proximity[call.uppercased()] = miles }
 
     private func checkProximity(_ call: String, lat: Double, lon: Double) {
-        guard let f = friendFor(call), let limit = config.proximity[f.call], let me = location.last else { return }
+        guard let f = friendFor(call), let limit = config.proximity[f.call], let me = myPosition else { return }
         let miles = me.distance(from: CLLocation(latitude: lat, longitude: lon)) / 1609.34
         // Alert on the way in, once; re-armed after they've been outside (with a margin so the edge doesn't chatter).
         if miles <= Double(limit) && nearNow[f.call] != true {
@@ -821,7 +967,7 @@ final class Engine {
 
     /// Our grid square (4 characters), for net check-ins.
     var gridSquare: String? {
-        location.last.map { String(Maidenhead.locator(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude).prefix(4)) }
+        myPosition.map { String(Maidenhead.locator(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude).prefix(4)) }
     }
 
     /// Longest single message to [peer].
@@ -863,7 +1009,7 @@ final class Engine {
     @discardableResult
     func beaconNow() -> String? {
         guard canSend else { return "Set your callsign and turn on sending in Settings first." }
-        guard let loc = location.last else { return "No location yet." }
+        guard let loc = myPosition else { return "No location yet." }
         guard !txLinks().isEmpty else { return "Not connected: no radio, and no verified APRS-IS login." }
         let course = loc.movingCourse.map { Int($0) }
         let b = Beacon.build(
@@ -895,6 +1041,7 @@ final class Engine {
     }
 
     private func checkSmartBeacon(_ loc: CLLocation) {
+        guard config.positionSource != "map" || config.emergency else { return }
         guard config.beaconMode == "smart" || config.emergency, canSend, !txLinks().isEmpty else { return }
         let sb = SmartBeacon.preset(config.smartPreset)
         if config.emergency {
@@ -912,7 +1059,7 @@ final class Engine {
         switch config.beaconMode {
         case "fixed": return "Every \(config.beaconMinutes) min while the app is open"
         case "smart":
-            let r = SmartBeacon.preset(config.smartPreset).rate(location.last?.speedMph ?? 0)
+            let r = SmartBeacon.preset(config.smartPreset).rate(myPosition?.speedMph ?? 0)
             return "Smart: every " + (r >= 120 ? "\(r / 60) min" : "\(r) s") + " at this speed, sooner on turns"
         default: return "Only when you tap Beacon"
         }
@@ -921,6 +1068,7 @@ final class Engine {
     // MARK: - Received packets
 
     func receive(_ frame: Ax25Frame, via: String) {
+        if via == "RF" { digipeat(frame) }
         let pkt = Aprs.parse(frame)
         addPacket(PacketEntry(time: Date(), via: via, packet: pkt, line: frame.toTnc2()))
         let src = pkt.source.uppercased()

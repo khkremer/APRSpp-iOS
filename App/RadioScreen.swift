@@ -5,6 +5,8 @@ import SwiftUI
 struct RadioScreen: View {
     @Environment(Engine.self) private var engine
     @State private var path = ""
+    @State private var gpsBusy = false
+    @State private var gpsMessage: String?
 
     var body: some View {
         @Bindable var engine = engine
@@ -29,6 +31,15 @@ struct RadioScreen: View {
 
             if engine.config.radioProtocol == .benshi, engine.radioState == .connected {
                 radioDetails
+            }
+
+            Section {
+                Picker("Digipeater", selection: $engine.config.digipeater) {
+                    Text("Off").tag("off"); Text("Fill-in (WIDE1-1)").tag("fillin"); Text("Wide (WIDE1 and WIDE2)").tag("wide")
+                }
+                if engine.config.digipeater != "off" { LabeledContent("Relayed since start", value: "\(engine.relayCount)") }
+            } header: { Text("Digipeater") } footer: {
+                Text("Relay other stations' packets on the radio, for areas where no digipeater hears them. Fill-in suits a home or field station; Wide only where a wide-area digipeater is missing. Needs sending on.")
             }
 
             Section {
@@ -57,6 +68,15 @@ struct RadioScreen: View {
         Section("This radio") {
             if let dev = info?.dev { LabeledContent("Firmware", value: "\(dev.softVer)") }
             if let pct = info?.batteryPct { LabeledContent("Battery", value: "\(pct)%") }
+            if let s = info?.settings {
+                Toggle("Radio's GPS", isOn: Binding(get: { s.gpsOn }, set: { on in
+                    gpsBusy = true
+                    Task { gpsMessage = await engine.setRadioGps(on); gpsBusy = false }
+                }))
+                .disabled(gpsBusy)
+                if let st = info?.status { LabeledContent("GPS fix", value: st.gpsLocked ? "locked" : "none") }
+                if let m = gpsMessage { Text(m).font(.caption).foregroundStyle(.secondary) }
+            }
             if let bss = info?.bss, !bss.callsign.isEmpty {
                 LabeledContent("Radio's own beacon", value: "\(bss.callsign)-\(bss.ssid)" + (bss.shareLocation ? ", every \(bss.intervalS) s" : ", off"))
             }
