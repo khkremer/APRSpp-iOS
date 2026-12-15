@@ -22,7 +22,8 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     }
 
     public var id = UUID()
-    /// The other station (upper case).
+    /// The conversation: a station (upper case), or a room: "#GROUP" (ANSRVR group), "BLN:ALL" / "BLN:GROUP"
+    /// (bulletins), "GRP:NAME" (RF group).
     public var peer: String
     public var outgoing: Bool
     public var text: String
@@ -34,6 +35,8 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     public var read = true
     /// The link it came in on or last went out on.
     public var via = ""
+    /// In a room: who wrote it (incoming only).
+    public var sender: String?
 
     public init(peer: String, outgoing: Bool, text: String, msgId: String?, state: State, time: Date, read: Bool = true, via: String = "") {
         self.peer = peer; self.outgoing = outgoing; self.text = text; self.msgId = msgId; self.state = state
@@ -43,12 +46,36 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     public var pending: Bool { outgoing && (state == .queued || state == .sent || state == .digipeated) }
 }
 
+/// Thread keys that aren't a station.
+public enum Room {
+    public static let RF_GROUP = "GRP:"
+    public static let BULLETINS = "BLN:"
+    public static let GROUP = "#"
+
+    public static func isRoom(_ peer: String) -> Bool { peer.hasPrefix(GROUP) || peer.hasPrefix(BULLETINS) || peer.hasPrefix(RF_GROUP) }
+
+    /// How a thread key reads on screen.
+    public static func title(_ peer: String) -> String {
+        if peer.hasPrefix(GROUP) { return "\(peer.dropFirst()) group" }
+        if peer.hasPrefix(RF_GROUP) { return "\(peer.dropFirst(RF_GROUP.count)) · RF group" }
+        if peer == "BLN:ALL" { return "Bulletins" }
+        if peer.hasPrefix(BULLETINS) { return "Bulletins · \(peer.dropFirst(BULLETINS.count))" }
+        return peer
+    }
+
+    /// Services that only take 67-character messages.
+    public static let SERVICES_67: Set<String> = ["OTA", "SOTA", "ANSRVR", "SMS", "EMAIL-2", "WXBOT", "WXNOW", "WHO-IS", "REPEAT",
+        "APRSPH", "QRX", "MPAD", "APSPOT", "APRS2SOTA", "WLNK-1", "WLNK", "FIND", "MAIL"]
+}
+
 /// Conversations and the outgoing queue, with APRS++'s rules: duplicates dropped, acks answered, our messages
 /// retried with growing waits until acked, one message in flight per station so parts arrive in order.
 /// Pure state; the app persists it and does the sending.
 public struct MessageBook: Codable, Equatable, Sendable {
     public private(set) var messages: [ChatMessage] = []
     private var counter = 0
+    /// Stations that have sent us a long message (over 67 characters): they get long ones back in "auto" mode.
+    public private(set) var longPeers: Set<String> = []
 
     /// Copies sent before a message counts as not delivered.
     public var maxTries = 6
@@ -56,6 +83,18 @@ public struct MessageBook: Codable, Equatable, Sendable {
     public var retryStep: TimeInterval = 30
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case messages, counter, longPeers, maxTries, retryStep }
+
+    /// Tolerant of files written by older versions (fields added later get their defaults).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        messages = try c.decodeIfPresent([ChatMessage].self, forKey: .messages) ?? []
+        counter = try c.decodeIfPresent(Int.self, forKey: .counter) ?? 0
+        longPeers = try c.decodeIfPresent(Set<String>.self, forKey: .longPeers) ?? []
+        maxTries = try c.decodeIfPresent(Int.self, forKey: .maxTries) ?? 6
+        retryStep = try c.decodeIfPresent(TimeInterval.self, forKey: .retryStep) ?? 30
+    }
 
     // MARK: - Incoming
 
@@ -68,9 +107,11 @@ public struct MessageBook: Codable, Equatable, Sendable {
         public var positionQuery = false
     }
 
-    /// A message addressed to us. [viewing] is true while the user has this conversation open (stored as read).
-    public mutating func receive(from peer: String, _ m: AprsData.Message, via: String, now: Date, viewing: Bool = false) -> Received {
+    /// A message addressed to us. [viewing] is the conversation the user has open (its messages are stored as read).
+    /// A group relay from ANSRVR ("CQ HOTG text" or "N:HOTG text") goes in the group's room, credited to its writer.
+    public mutating func receive(from peer: String, _ m: AprsData.Message, via: String, now: Date, viewing: String? = nil) -> Received {
         let peer = peer.uppercased()
+        if m.text.count > Messaging.STANDARD { longPeers.insert(peer) }
         // A reply-ack ({id}ack) acknowledges one of ours.
         if let r = m.replyAck { mark(peer: peer, id: r, .delivered) }
         var out = Received(ack: m.id.map { Aprs.ackInfo(to: peer, id: $0) })
@@ -83,10 +124,35 @@ public struct MessageBook: Codable, Equatable, Sendable {
         if dup { return out }
         let q = m.text.ktTrim().uppercased()
         if q == "?APRSP" || q == "?APRS?" { out.positionQuery = true; return out }
-        let msg = ChatMessage(peer: peer, outgoing: false, text: m.text, msgId: m.id, state: .received, time: now, read: viewing, via: via)
+        let post = Messaging.groupPost(m.text)
+        let room = post.map { Room.GROUP + $0.group } ?? peer
+        var msg = ChatMessage(peer: room, outgoing: false, text: post?.text ?? m.text, msgId: m.id, state: .received, time: now,
+                              read: viewing == room, via: via)
+        if post != nil { msg.sender = peer }
         messages.append(msg)
         out.stored = msg
         return out
+    }
+
+    /// A bulletin (to BLN0–9, BLNA–Z or BLNn<GROUP>): they collect in one room per group ("BLN:WX", or
+    /// "BLN:ALL"). Bulletins repeat every few minutes for hours, so one we have from the last day is dropped.
+    public mutating func bulletin(from: String, _ b: Messaging.Bulletin, text: String, via: String, now: Date, viewing: String? = nil) -> ChatMessage? {
+        roomPost(room: Room.BULLETINS + (b.group ?? "ALL"), from: from, text: text, via: via, now: now, viewing: viewing, within: 24 * 3600)
+    }
+
+    /// A message to one of our RF groups (addressed to "SRARC", say), in that group's room. Senders often send
+    /// more than one copy and digipeaters repeat them, so a copy from the last half hour is dropped.
+    public mutating func rfGroupPost(from: String, group: String, text: String, via: String, now: Date, viewing: String? = nil) -> ChatMessage? {
+        roomPost(room: Room.RF_GROUP + group.uppercased(), from: from, text: text, via: via, now: now, viewing: viewing, within: 30 * 60)
+    }
+
+    private mutating func roomPost(room: String, from: String, text: String, via: String, now: Date, viewing: String?, within: TimeInterval) -> ChatMessage? {
+        let from = from.uppercased(), text = text.ktTrim()
+        if messages.contains(where: { $0.peer == room && $0.sender == from && $0.text == text && now.timeIntervalSince($0.time) < within }) { return nil }
+        var m = ChatMessage(peer: room, outgoing: false, text: text, msgId: nil, state: .received, time: now, read: viewing == room, via: via)
+        m.sender = from
+        messages.append(m)
+        return m
     }
 
     /// A note in a conversation that isn't a real message (e.g. "asked for your position").
@@ -96,7 +162,7 @@ public struct MessageBook: Codable, Equatable, Sendable {
 
     /// Our message to [peer] heard back through a digipeater.
     public mutating func digipeated(to peer: String, id: String) {
-        guard let i = messages.lastIndex(where: { $0.outgoing && $0.peer == peer.uppercased() && $0.msgId == id }),
+        guard let i = messages.lastIndex(where: { $0.outgoing && Self.wire($0).to == peer.uppercased() && $0.msgId == id }),
               messages[i].state == .sent || messages[i].state == .queued else { return }
         messages[i].state = .digipeated
     }
@@ -105,18 +171,29 @@ public struct MessageBook: Codable, Equatable, Sendable {
     public mutating func rej(from peer: String, id: String) { mark(peer: peer.uppercased(), id: id, .rejected) }
 
     private mutating func mark(peer: String, id: String, _ state: ChatMessage.State) {
-        guard let i = messages.lastIndex(where: { $0.outgoing && $0.peer == peer && $0.msgId == id }) else { return }
+        guard let i = messages.lastIndex(where: { $0.outgoing && Self.wire($0).to == peer && $0.msgId == id }) else { return }
         messages[i].state = state
         messages[i].nextTry = nil
     }
 
     // MARK: - Outgoing
 
+    /// Longest message for [peer]: 67, or 200 if long messages are on ("always", or "auto" once it has sent us one).
+    public func maxLength(_ peer: String, longMessages: String) -> Int {
+        if Room.isRoom(peer) || Room.SERVICES_67.contains(peer) { return Messaging.STANDARD }
+        if longMessages == "always" || (longMessages == "auto" && longPeers.contains(peer)) { return Messaging.LONG }
+        return Messaging.STANDARD
+    }
+
     /// Queues [text] to [peer], split into parts of at most [maxLength] characters. Returns the stored parts.
+    /// [peer] may be a room: "#GROUP" posts through ANSRVR ("CQ GROUP text", the prefix counted in the length),
+    /// "BLN:…" bulletins and "GRP:…" RF group posts go without an ID (nobody acknowledges them).
     @discardableResult
     public mutating func send(to peer: String, text: String, maxLength: Int = Messaging.STANDARD, now: Date, withId: Bool = true) -> [ChatMessage] {
         let to = peer.uppercased().ktTrim()
-        let parts = Messaging.split(text, max: maxLength).filter { !$0.isEmpty }
+        let withId = withId && !to.hasPrefix(Room.BULLETINS) && !to.hasPrefix(Room.RF_GROUP)
+        let limit = to.hasPrefix(Room.GROUP) ? Messaging.STANDARD - "CQ \(to.dropFirst()) ".count : maxLength
+        let parts = Messaging.split(text, max: limit).filter { !$0.isEmpty }
         // Each part a little later than the last, so sorting by time keeps the order they were written.
         let last = messages.last?.time ?? .distantPast
         var t = max(now, last.addingTimeInterval(0.001))
@@ -129,6 +206,30 @@ public struct MessageBook: Codable, Equatable, Sendable {
         return out
     }
 
+    /// A command to ANSRVR for [group] (join, renew, leave, roll call), noted in the group's room.
+    public mutating func groupCommand(_ group: String, _ command: String, now: Date) {
+        let last = messages.last?.time ?? .distantPast
+        messages.append(ChatMessage(peer: Room.GROUP + group.uppercased(), outgoing: true, text: command, msgId: nextId(), state: .queued,
+                                    time: max(now, last.addingTimeInterval(0.001))))
+    }
+
+    /// Where a stored message really goes, and the text: a group post becomes "CQ GROUP text" to ANSRVR, a bulletin
+    /// goes to BLN0 (BLN0GROUP), an RF group post to the group's name.
+    public static func wire(_ m: ChatMessage) -> (to: String, text: String) {
+        let p = m.peer
+        if p.hasPrefix(Room.GROUP) {
+            let g = String(p.dropFirst())
+            let command = m.text == Messaging.ROLL_CALL || ["J", "K", "U", "D"].contains(where: { m.text == "\($0) \(g)" || m.text.hasPrefix("\($0) \(g) ") })
+            return (Messaging.ANSRVR, command ? m.text : Messaging.postToGroup(g, m.text))
+        }
+        if p.hasPrefix(Room.BULLETINS) {
+            let g = String(p.dropFirst(Room.BULLETINS.count))
+            return (Messaging.bulletinAddressee(g == "ALL" ? nil : g), m.text)
+        }
+        if p.hasPrefix(Room.RF_GROUP) { return (String(p.dropFirst(Room.RF_GROUP.count)), m.text) }
+        return (p, m.text)
+    }
+
     /// Message IDs 1–99999, as APRS++ numbers them.
     private mutating func nextId() -> String {
         counter = counter % 99999 + 1
@@ -139,24 +240,36 @@ public struct MessageBook: Codable, Equatable, Sendable {
         public let messageId: UUID
         /// The info field to send.
         public let info: String
+        /// An RF group post: radio only (local, works without the internet).
+        public var rfOnly = false
     }
 
     /// What to transmit now. Marks those as sent and schedules their next try; gives up on messages out of tries.
     /// One message with an ID in flight per station, oldest first. [canSend] false: nothing goes out (but
     /// nothing is used up either). [jitter] adds a little randomness to the waits.
-    public mutating func due(now: Date, canSend: Bool, via: String, jitter: () -> TimeInterval = { Double.random(in: 0..<5) }) -> [Transmission] {
+    /// [canSendRF]: the radio is up, for RF group posts. RF group posts go out twice, a minute apart, to get past a
+    /// collision; bulletins once.
+    public mutating func due(now: Date, canSend: Bool, via: String, canSendRF: Bool = false,
+                             jitter: () -> TimeInterval = { Double.random(in: 0..<5) }) -> [Transmission] {
         var busy = Set<String>()
         var out: [Transmission] = []
         let order = messages.indices.filter { messages[$0].pending }.sorted { messages[$0].time < messages[$1].time }
         for i in order {
             let m = messages[i]
-            if m.msgId != nil && !busy.insert(m.peer).inserted { continue }
+            let (to, text) = Self.wire(m)
+            if m.msgId != nil && !busy.insert(to).inserted { continue }
             if let n = m.nextTry, n > now { continue }
             if m.tries >= maxTries { messages[i].state = .failed; messages[i].nextTry = nil; continue }
-            guard canSend else { continue }
-            out.append(Transmission(messageId: m.id, info: Aprs.messageInfo(to: m.peer, text: m.text, id: m.msgId)))
-            messages[i].via = via
+            let rfGroup = m.peer.hasPrefix(Room.RF_GROUP)
+            guard rfGroup ? canSendRF : canSend else { continue }
+            out.append(Transmission(messageId: m.id, info: Aprs.messageInfo(to: to, text: text, id: m.msgId), rfOnly: rfGroup))
+            messages[i].via = rfGroup ? "RF" : via
             messages[i].tries += 1
+            if rfGroup && m.tries == 0 {
+                messages[i].state = .sent
+                messages[i].nextTry = now.addingTimeInterval(60 + jitter() * 2)
+                continue
+            }
             if m.msgId == nil { messages[i].state = .posted; messages[i].nextTry = nil; continue }
             if m.state == .queued { messages[i].state = .sent }
             let wait = min(retryStep * Double(messages[i].tries), 300) + jitter()

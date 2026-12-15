@@ -24,6 +24,16 @@ struct Config: Codable, Equatable {
     /// Answer "?APRSP" position queries with a beacon.
     var answerQueries = true
 
+    /// "off": 67-character parts; "auto": up to 200 to stations that have sent us a long one; "always".
+    var longMessages = "off"
+    /// RF groups we listen to (posts addressed to the name, e.g. "SRARC").
+    var rfGroups: [String] = []
+    /// ANSRVR groups and when we last joined or posted (membership lasts 12 hours).
+    var groups: [String: Date] = [:]
+    /// Conversations without notifications, and stations whose messages are ignored.
+    var muted: [String] = []
+    var blocked: [String] = []
+
     /// Keep running (APRS-IS, beacons, message retries) in the background, using location updates.
     var keepRunning = true
 
@@ -61,6 +71,11 @@ struct Config: Codable, Equatable {
         smartPreset = v(.smartPreset, d.smartPreset)
         answerQueries = v(.answerQueries, d.answerQueries)
         keepRunning = v(.keepRunning, d.keepRunning)
+        longMessages = v(.longMessages, d.longMessages)
+        rfGroups = v(.rfGroups, d.rfGroups)
+        groups = v(.groups, d.groups)
+        muted = v(.muted, d.muted)
+        blocked = v(.blocked, d.blocked)
         radioOn = v(.radioOn, d.radioOn)
         radioId = v(.radioId, d.radioId)
         radioName = v(.radioName, d.radioName)

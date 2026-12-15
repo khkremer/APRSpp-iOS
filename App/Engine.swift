@@ -461,16 +461,48 @@ final class Engine {
     private func pump() {
         let before = book
         let links = txLinks()
-        let tx = book.due(now: Date(), canSend: canSend && !links.isEmpty, via: links.map { $0 == "RF" ? "RF" : "APRS-IS" }.joined(separator: "+"))
-        for t in tx { transmit(t.info, links: links) }
+        let tx = book.due(now: Date(), canSend: canSend && !links.isEmpty, via: links.map { $0 == "RF" ? "RF" : "APRS-IS" }.joined(separator: "+"),
+                           canSendRF: canSend && radioUp)
+        // RF group posts are local: radio only.
+        for t in tx { transmit(t.info, links: t.rfOnly ? ["RF"] : links) }
         if book != before { book.save() }
     }
 
     func sendMessage(to peer: String, text: String) {
         guard !text.ktTrimmed.isEmpty else { return }
-        book.send(to: peer, text: text, now: Date())
+        // Posting with CQ also subscribes us on ANSRVR for 12 hours.
+        if peer.hasPrefix(Room.GROUP) { config.groups[String(peer.dropFirst())] = Date() }
+        book.send(to: peer, text: text, maxLength: maxLength(peer), now: Date())
         book.save()
         pump()
+    }
+
+    /// Longest single message to [peer].
+    func maxLength(_ peer: String) -> Int { book.maxLength(peer, longMessages: config.longMessages) }
+
+    /// Sends an ANSRVR command (join, renew, leave, roll call) for [group] and notes it in the group's room.
+    func groupCommand(_ group: String, _ command: String) {
+        let g = group.uppercased()
+        if command.hasPrefix("J ") || command.hasPrefix("K ") { config.groups[g] = Date() }
+        if command.hasPrefix("U ") { config.groups[g] = nil }
+        book.groupCommand(g, command, now: Date())
+        book.save()
+        pump()
+    }
+
+    func setMuted(_ peer: String, _ on: Bool) {
+        config.muted.removeAll { $0 == peer }
+        if on { config.muted.append(peer) }
+    }
+
+    func setBlocked(_ call: String, _ on: Bool) {
+        config.blocked.removeAll { $0 == call }
+        if on { config.blocked.append(call) }
+    }
+
+    func setListening(rfGroup g: String, _ on: Bool) {
+        config.rfGroups.removeAll { $0 == g }
+        if on { config.rfGroups.append(g) }
     }
 
     func retryMessage(_ id: UUID) { book.retry(id); book.save(); pump() }
@@ -564,8 +596,21 @@ final class Engine {
                 courseDeg: p.symbol == "_" ? nil : p.courseDeg, speedKnots: p.symbol == "_" ? nil : p.speedKnots,
                 lastHeard: Date(), via: via, path: pkt.frame.path.joined(separator: ","), isObject: p.objectName != nil
             )
-        case .message(let m) where !myCall.isEmpty && m.addressee.uppercased() == myCall:
-            incoming(from: src, m, via: via)
+        case .message(let m):
+            guard !config.blocked.contains(src) else { break }
+            let to = m.addressee.uppercased()
+            if !myCall.isEmpty && to == myCall {
+                incoming(from: src, m, via: via)
+            } else if config.rfGroups.contains(to) {
+                if let s = book.rfGroupPost(from: src, group: to, text: m.text, via: via, now: Date(), viewing: openPeer) {
+                    book.save(); notify(s); updateBadge()
+                }
+            } else if let b = Messaging.bulletin(to) {
+                // Bulletins are kept (unread), not announced.
+                if book.bulletin(from: src, b, text: m.text, via: via, now: Date(), viewing: openPeer) != nil {
+                    book.save(); updateBadge()
+                }
+            }
         case .ack(let to, let id) where to.uppercased() == myCall:
             book.ack(from: src, id: id); book.save()
         case .rej(let to, let id) where to.uppercased() == myCall:
@@ -577,7 +622,7 @@ final class Engine {
 
     private func incoming(from peer: String, _ m: AprsData.Message, via: String) {
         let now = Date()
-        let r = book.receive(from: peer, m, via: via, now: now, viewing: openPeer == peer)
+        let r = book.receive(from: peer, m, via: via, now: now, viewing: openPeer)
         // Answer on the link it came in on.
         if let ack = r.ack { transmit(ack, links: [via == "RF" ? "RF" : "IS"]) }
         if r.positionQuery {
@@ -587,13 +632,15 @@ final class Engine {
                       now: now, read: openPeer == peer)
         }
         book.save()
-        if let s = r.stored, openPeer != peer { notify(s) }
+        if let s = r.stored { notify(s) }
         updateBadge()
     }
 
+    /// A notification for a new message, unless its conversation is open or muted.
     private func notify(_ m: ChatMessage) {
+        guard openPeer != m.peer, !config.muted.contains(m.peer) else { return }
         let c = UNMutableNotificationContent()
-        c.title = m.peer
+        c.title = Room.title(m.peer) + (m.sender.map { " · \($0)" } ?? "")
         c.body = m.text
         c.sound = .default
         c.threadIdentifier = m.peer

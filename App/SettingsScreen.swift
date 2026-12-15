@@ -99,6 +99,21 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    Picker("Long messages", selection: $engine.config.longMessages) {
+                        Text("Off").tag("off"); Text("Automatic").tag("auto"); Text("Always").tag("always")
+                    }
+                    if !engine.config.blocked.isEmpty {
+                        NavigationLink("Blocked stations (\(engine.config.blocked.count))") { BlockedList() }
+                    }
+                } header: { Text("Messages") } footer: {
+                    switch engine.config.longMessages {
+                    case "auto": Text("A station gets long messages (up to 200 characters) once it has sent you one. Others get 67-character parts.")
+                    case "always": Text("Up to 200 characters in one message. Some radios cut them off at 67 characters and still acknowledge them.")
+                    default: Text("Longer text is split into 67-character parts, which every station can read.")
+                    }
+                }
+
+                Section {
                     Toggle("Keep running in the background", isOn: $engine.config.keepRunning)
                 } header: { Text("Background") } footer: {
                     Text(engine.config.keepRunning
@@ -153,5 +168,16 @@ private func symbolName(_ s: String) -> String {
     case "/j": return "Jeep"
     case "/v": return "Van"
     default: return s
+    }
+}
+
+private struct BlockedList: View {
+    @Environment(Engine.self) private var engine
+    var body: some View {
+        List {
+            ForEach(engine.config.blocked, id: \.self) { Text($0) }
+                .onDelete { idx in for i in idx { engine.setBlocked(engine.config.blocked[i], false) } }
+        }
+        .navigationTitle("Blocked")
     }
 }
