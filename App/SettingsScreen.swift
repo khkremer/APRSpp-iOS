@@ -37,6 +37,48 @@ struct SettingsScreen: View {
                          + "Stations within the range of your position are shown, plus messages to you from anywhere.")
                 }
 
+                Section {
+                    Toggle("Allow sending", isOn: $engine.config.transmit)
+                } header: { Text("Sending") } footer: {
+                    Text("Messages, acks and position beacons go out on APRS-IS once the server has verified your callsign's passcode.")
+                }
+
+                Section {
+                    Picker("Symbol", selection: $engine.config.symbol) {
+                        ForEach(Beacon.COMMON_SYMBOLS, id: \.self) { s in
+                            Text(Symbols.emoji(table: s.first!, symbol: s.last!) + "  " + symbolName(s)).tag(s)
+                        }
+                    }
+                    TextField("Comment", text: $engine.config.comment)
+                    Picker("Format", selection: $engine.config.beaconFormat) {
+                        Text("Mic-E (shortest)").tag(Beacon.Format.micE)
+                        Text("Compressed").tag(Beacon.Format.compressed)
+                        Text("Plain").tag(Beacon.Format.plain)
+                    }
+                    if engine.config.beaconFormat == .micE {
+                        Picker("Mic-E status", selection: $engine.config.micEStatus) {
+                            ForEach(MicE.STATUSES.filter { $0 != MicE.EMERGENCY }, id: \.self) { Text($0) }
+                        }
+                    }
+                    Picker("Automatic beacons", selection: $engine.config.beaconMode) {
+                        Text("Off").tag("off")
+                        Text("Every few minutes").tag("fixed")
+                        Text("Smart beaconing").tag("smart")
+                    }
+                    if engine.config.beaconMode == "fixed" {
+                        Stepper("Every \(engine.config.beaconMinutes) min", value: $engine.config.beaconMinutes, in: 1...60)
+                    }
+                    if engine.config.beaconMode == "smart" {
+                        Picker("Moving by", selection: $engine.config.smartPreset) {
+                            Text("Car").tag("car"); Text("Bike").tag("bike"); Text("Walking").tag("walk")
+                        }
+                    }
+                    Toggle("Answer position requests", isOn: $engine.config.answerQueries)
+                    LabeledContent("Last beacon", value: engine.lastBeacon?.formatted(date: .omitted, time: .shortened) ?? "not yet")
+                } header: { Text("Position beacons") } footer: {
+                    Text(engine.beaconPlan + ". For now beacons only go out while the app is open.")
+                }
+
                 if callsign.uppercased() != engine.config.callsign || server != engine.config.server {
                     Section {
                         Button("Save") {
@@ -66,5 +108,19 @@ struct SettingsScreen: View {
                 server = engine.config.server
             }
         }
+    }
+}
+
+private func symbolName(_ s: String) -> String {
+    switch s {
+    case "/[": return "Person"
+    case "/>": return "Car"
+    case "/-": return "House"
+    case "/k": return "Pickup"
+    case "/b": return "Bicycle"
+    case "/<": return "Motorcycle"
+    case "/j": return "Jeep"
+    case "/v": return "Van"
+    default: return s
     }
 }

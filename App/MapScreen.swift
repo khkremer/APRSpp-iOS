@@ -1,10 +1,13 @@
+import APRSCore
 import MapKit
 import SwiftUI
 
 struct MapScreen: View {
     @Environment(Engine.self) private var engine
+    var openMessages: (String) -> Void
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selected: Station?
+    @State private var beaconMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,16 +29,34 @@ struct MapScreen: View {
                 MapCompass()
                 MapScaleView()
             }
+            .overlay(alignment: .bottomLeading) {
+                Button {
+                    beaconMessage = engine.beaconNow() ?? "Position sent."
+                } label: {
+                    Label("Beacon", systemImage: "dot.radiowaves.left.and.right")
+                }
+                .buttonStyle(.borderedProminent)
+                .padding()
+            }
         }
         .sheet(item: $selected) { s in
-            StationSheet(station: engine.stations[s.id] ?? s)
-                .presentationDetents([.medium, .large])
+            StationSheet(station: engine.stations[s.id] ?? s) { peer in
+                selected = nil
+                openMessages(peer)
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .alert(beaconMessage ?? "", isPresented: Binding(get: { beaconMessage != nil }, set: { if !$0 { beaconMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let last = engine.lastBeacon { Text("Last beacon \(last.formatted(date: .omitted, time: .shortened)). \(engine.beaconPlan).") }
         }
     }
 }
 
 struct StationSheet: View {
     let station: Station
+    var message: (String) -> Void
 
     var body: some View {
         NavigationStack {
@@ -49,6 +70,11 @@ struct StationSheet: View {
                     LabeledContent("Heard", value: station.lastHeard.formatted(.relative(presentation: .named)))
                     LabeledContent("Via", value: station.via)
                     if !station.path.isEmpty { LabeledContent("Path", value: station.path) }
+                }
+                if !station.isObject && Aprs.isValidCall(station.id) {
+                    Section {
+                        Button("Send a message", systemImage: "bubble.left") { message(station.id.uppercased()) }
+                    }
                 }
             }
             .navigationTitle("\(station.emoji)  \(station.id)")

@@ -1,0 +1,173 @@
+import APRSCore
+import SwiftUI
+
+struct MessagesScreen: View {
+    @Environment(Engine.self) private var engine
+    @Binding var path: [String]
+    @State private var composing = false
+    @State private var newPeer = ""
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            List {
+                ForEach(engine.book.peers, id: \.self) { peer in
+                    NavigationLink(value: peer) { row(peer) }
+                }
+                .onDelete { idx in
+                    for i in idx { engine.deleteConversation(engine.book.peers[i]) }
+                }
+            }
+            .listStyle(.plain)
+            .overlay {
+                if engine.book.peers.isEmpty {
+                    ContentUnavailableView("No messages", systemImage: "bubble.left.and.bubble.right",
+                                           description: Text("Tap the pencil to write to a station."))
+                }
+            }
+            .navigationTitle("Messages")
+            .navigationDestination(for: String.self) { ConversationView(peer: $0) }
+            .toolbar {
+                Button { newPeer = ""; composing = true } label: { Image(systemName: "square.and.pencil") }
+            }
+            .alert("New message", isPresented: $composing) {
+                TextField("Callsign", text: $newPeer)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                Button("Cancel", role: .cancel) {}
+                Button("Write") {
+                    let p = newPeer.ktTrimmed.uppercased()
+                    if !p.isEmpty { path.append(p) }
+                }
+            } message: {
+                Text("Callsign with SSID if it has one, e.g. N0CALL-9")
+            }
+        }
+    }
+
+    private func row(_ peer: String) -> some View {
+        let last = engine.book.thread(peer).last
+        let unread = engine.book.unread(peer)
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(peer).font(.headline)
+                if let last {
+                    Text((last.outgoing ? "You: " : "") + last.text).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 4) {
+                if let last { Text(last.time.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary) }
+                if unread > 0 {
+                    Text("\(unread)").font(.caption.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 7).padding(.vertical, 2).background(.blue, in: Capsule())
+                }
+            }
+        }
+    }
+}
+
+struct ConversationView: View {
+    @Environment(Engine.self) private var engine
+    let peer: String
+    @State private var draft = ""
+    @FocusState private var typing: Bool
+
+    private var thread: [ChatMessage] { engine.book.thread(peer) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !engine.canSend {
+                Text("Sending is off: set your callsign and turn on sending in Settings.")
+                    .font(.caption).frame(maxWidth: .infinity).padding(8).background(.yellow.opacity(0.3))
+            } else if !engine.isVerified {
+                Text("Not connected to APRS-IS: messages wait until it is.")
+                    .font(.caption).frame(maxWidth: .infinity).padding(8).background(.yellow.opacity(0.3))
+            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(thread) { m in Bubble(m: m).id(m.id) }
+                    }
+                    .padding()
+                }
+                .onAppear { proxy.scrollTo(thread.last?.id, anchor: .bottom) }
+                .onChange(of: thread.count) { proxy.scrollTo(thread.last?.id, anchor: .bottom) }
+            }
+            compose
+        }
+        .navigationTitle(peer)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { engine.openPeer = peer; engine.markRead(peer) }
+        .onDisappear { if engine.openPeer == peer { engine.openPeer = nil } }
+        .onChange(of: thread.count) { engine.markRead(peer) }
+    }
+
+    private var compose: some View {
+        let parts = draft.ktTrimmed.isEmpty ? 0 : Messaging.split(draft).count
+        return VStack(alignment: .trailing, spacing: 2) {
+            HStack(alignment: .bottom) {
+                TextField("Message", text: $draft, axis: .vertical)
+                    .lineLimit(1...5)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($typing)
+                Button {
+                    engine.sendMessage(to: peer, text: draft)
+                    draft = ""
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.title)
+                }
+                .disabled(draft.ktTrimmed.isEmpty)
+            }
+            if parts > 0 {
+                Text(parts > 1 ? "\(draft.count) characters · \(parts) messages" : "\(draft.count)/\(Messaging.STANDARD)")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .padding(8)
+        .background(.bar)
+    }
+}
+
+private struct Bubble: View {
+    @Environment(Engine.self) private var engine
+    let m: ChatMessage
+
+    var body: some View {
+        HStack {
+            if m.outgoing { Spacer(minLength: 40) }
+            VStack(alignment: m.outgoing ? .trailing : .leading, spacing: 2) {
+                Text(m.text)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(m.outgoing ? Color.blue : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                    .foregroundStyle(m.outgoing ? .white : .primary)
+                    .textSelection(.enabled)
+                Text(caption).font(.caption2).foregroundStyle(m.state == .failed || m.state == .rejected ? .red : .secondary)
+            }
+            .contextMenu {
+                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.text }
+                if m.outgoing && [.failed, .stopped, .rejected].contains(m.state) {
+                    Button("Send again", systemImage: "arrow.clockwise") { engine.retryMessage(m.id) }
+                }
+                if m.pending {
+                    Button("Stop trying", systemImage: "stop.circle", role: .destructive) { engine.stopMessage(m.id) }
+                }
+            }
+            if !m.outgoing { Spacer(minLength: 40) }
+        }
+    }
+
+    private var caption: String {
+        let t = m.time.formatted(date: .omitted, time: .shortened)
+        guard m.outgoing else { return t }
+        switch m.state {
+        case .queued: return "\(t) · waiting to send"
+        case .sent: return "\(t) · sent, no ack yet (try \(m.tries))"
+        case .delivered: return "\(t) · delivered ✓"
+        case .rejected: return "\(t) · rejected"
+        case .failed: return "\(t) · not delivered (hold to send again)"
+        case .stopped: return "\(t) · stopped"
+        case .posted: return "\(t) · sent"
+        case .received: return t
+        }
+    }
+}

@@ -1,7 +1,9 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct APRSppApp: App {
+    @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var engine = Engine()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -9,7 +11,10 @@ struct APRSppApp: App {
         WindowGroup {
             ContentView()
                 .environment(engine)
-                .task { engine.start() }
+                .task {
+                    appDelegate.engine = engine
+                    engine.start()
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { engine.becameActive() }
                 }
@@ -17,16 +22,53 @@ struct APRSppApp: App {
     }
 }
 
+/// Shows message notifications while the app is open, and opens the conversation when one is tapped.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    weak var engine: Engine?
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let peer = response.notification.request.content.userInfo["peer"] as? String else { return }
+        await MainActor.run { engine?.showPeer = peer }
+    }
+}
+
 struct ContentView: View {
+    @Environment(Engine.self) private var engine
+    enum Tab { case map, messages, packets, settings }
+    @State private var tab = Tab.map
+    @State private var messagePath: [String] = []
+
     var body: some View {
-        TabView {
-            MapScreen()
-                .tabItem { Label("Map", systemImage: "map") }
+        TabView(selection: $tab) {
+            MapScreen(openMessages: openMessages)
+                .tabItem { Label("Map", systemImage: "map") }.tag(Tab.map)
+            MessagesScreen(path: $messagePath)
+                .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }.tag(Tab.messages)
+                .badge(engine.book.unread())
             PacketsScreen()
-                .tabItem { Label("Packets", systemImage: "list.bullet.rectangle") }
+                .tabItem { Label("Packets", systemImage: "list.bullet.rectangle") }.tag(Tab.packets)
             SettingsScreen()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
+        .onChange(of: engine.showPeer) { _, peer in
+            guard let peer else { return }
+            openMessages(peer)
+            engine.showPeer = nil
+        }
+    }
+
+    private func openMessages(_ peer: String) {
+        tab = .messages
+        messagePath = [peer]
     }
 }
 

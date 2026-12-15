@@ -22,8 +22,11 @@ For personal use only until the APRS++ author has been asked about App Store dis
     xcodebuild -project APRSpp.xcodeproj -scheme APRSpp -destination 'generic/platform=iOS Simulator' build
 
 The app: target `APRSpp`, shown on the phone as "APRS++", bundle ID `radio.k5khk.aprspp`. Sources are in `App/`.
-So far it connects to APRS-IS (receive; login with the passcode when a callsign is set), keeps the range filter
-on the phone's position, and shows stations on a map and packets in a list.
+So far it works as an APRS-IS station: it receives (range filter on the phone's position), shows stations on a
+map and packets in a list, and with sending turned on it messages (acks, retries, splitting long messages,
+notifications) and beacons its position (Mic-E, compressed or plain; by hand, every N minutes or by smart
+beaconing). Beacons only go out while the app is open, for now. Messages are kept in Application Support/messages.json.
+Our packets use the tocall APZKHK (APZ = experimental), not APRS++'s APZMHA.
 
 ## Notes on the port
 
