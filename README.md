@@ -1,7 +1,7 @@
 # APRS-iOS
 
 An iOS port of [APRS++](https://aprs.linology.tech/source.html) by Michael N4MAH, an Android APRS app.
-Working name; the app's final name is not decided.
+Shown on the phone as APRS++ for now; the name may change.
 
 Licensed under the GNU GPL version 3 or later, like APRS++ (see `LICENSE`).
 For personal use only until the APRS++ author has been asked about App Store distribution.
@@ -17,7 +17,13 @@ For personal use only until the APRS++ author has been asked about App Store dis
 
 ## Build and test
 
-    swift test
+    swift test                 # APRSCore and its tests, on the Mac
+    xcodegen generate          # after adding or removing files in App/ (the .xcodeproj is not in git)
+    xcodebuild -project APRSpp.xcodeproj -scheme APRSpp -destination 'generic/platform=iOS Simulator' build
+
+The app: target `APRSpp`, shown on the phone as "APRS++", bundle ID `radio.k5khk.aprspp`. Sources are in `App/`.
+So far it connects to APRS-IS (receive; login with the passcode when a callsign is set), keeps the range filter
+on the phone's position, and shows stations on a map and packets in a list.
 
 ## Notes on the port
 

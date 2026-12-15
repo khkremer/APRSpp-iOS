@@ -1,0 +1,44 @@
+name: APRSpp
+options:
+  bundleIdPrefix: radio.k5khk
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  APRSCore:
+    path: .
+
+targets:
+  APRSpp:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: APRSCore
+    settings:
+      base:
+        PRODUCT_NAME: APRSpp
+        PRODUCT_BUNDLE_IDENTIFIER: radio.k5khk.aprspp
+        # Bump MARKETING_VERSION per release; CURRENT_PROJECT_VERSION per build given to anyone.
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        DEVELOPMENT_TEAM: 3J62X4A94X
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: APRS++
+        UILaunchScreen: {}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocationWhenInUseUsageDescription: APRS++ uses your location to show stations near you and, when you turn beaconing on, to send your position.
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight

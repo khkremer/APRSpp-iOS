@@ -7,14 +7,14 @@ import Foundation
 
 extension String {
     /// One character per byte (ISO 8859-1).
-    init<S: Sequence>(latin1 bytes: S) where S.Element == UInt8 {
+    public init<S: Sequence>(latin1 bytes: S) where S.Element == UInt8 {
         var v = String.UnicodeScalarView()
         for b in bytes { v.append(Unicode.Scalar(b)) }
         self = String(v)
     }
 
     /// The bytes of a Latin-1 string; characters beyond U+00FF become "?" (as Java's encoder does).
-    var latin1: [UInt8] { unicodeScalars.map { $0.value <= 0xFF ? UInt8($0.value) : 0x3F } }
+    public var latin1: [UInt8] { unicodeScalars.map { $0.value <= 0xFF ? UInt8($0.value) : 0x3F } }
 
     var scalars: [Unicode.Scalar] { Array(unicodeScalars) }
 
