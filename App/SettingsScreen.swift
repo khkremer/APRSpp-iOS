@@ -95,7 +95,15 @@ struct SettingsScreen: View {
                     Toggle("Answer position requests", isOn: $engine.config.answerQueries)
                     LabeledContent("Last beacon", value: engine.lastBeacon?.formatted(date: .omitted, time: .shortened) ?? "not yet")
                 } header: { Text("Position beacons") } footer: {
-                    Text(engine.beaconPlan + ". For now beacons only go out while the app is open.")
+                    Text(engine.beaconPlan + (engine.config.keepRunning ? "." : ", while the app is open."))
+                }
+
+                Section {
+                    Toggle("Keep running in the background", isOn: $engine.config.keepRunning)
+                } header: { Text("Background") } footer: {
+                    Text(engine.config.keepRunning
+                         ? "APRS-IS, beacons and message retries carry on with the app closed, using location updates (the blue pill in the status bar). Costs some battery. Swiping the app away stops it."
+                         : "The app pauses when you leave it. A connected radio still wakes it for incoming packets and messages; APRS-IS and timed beacons wait until you come back.")
                 }
 
                 Section("Log") {

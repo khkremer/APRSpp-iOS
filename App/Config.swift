@@ -24,6 +24,9 @@ struct Config: Codable, Equatable {
     /// Answer "?APRSP" position queries with a beacon.
     var answerQueries = true
 
+    /// Keep running (APRS-IS, beacons, message retries) in the background, using location updates.
+    var keepRunning = true
+
     /// Connect to the chosen Bluetooth radio or TNC.
     var radioOn = false
     /// The device's CoreBluetooth identifier, and its name for display.
@@ -57,6 +60,7 @@ struct Config: Codable, Equatable {
         beaconMinutes = v(.beaconMinutes, d.beaconMinutes)
         smartPreset = v(.smartPreset, d.smartPreset)
         answerQueries = v(.answerQueries, d.answerQueries)
+        keepRunning = v(.keepRunning, d.keepRunning)
         radioOn = v(.radioOn, d.radioOn)
         radioId = v(.radioId, d.radioId)
         radioName = v(.radioName, d.radioName)

@@ -58,10 +58,15 @@ final class Bluetooth: NSObject {
 
     /// Starts Bluetooth (asking permission the first time); [onStateChange] follows when it's ready.
     func activate() {
-        if central == nil { central = CBCentralManager(delegate: self, queue: nil) }
+        // The restore identifier lets iOS relaunch the app in the background for the radio after it was ended.
+        if central == nil {
+            central = CBCentralManager(delegate: self, queue: nil, options: [CBCentralManagerOptionRestoreIdentifierKey: "radio"])
+        }
     }
 
     var connectedName: String? { ready ? peripheral?.name : nil }
+    /// The device we're connected or connecting to.
+    var currentId: UUID? { peripheral?.identifier }
 
     // MARK: - Scanning
 
@@ -90,21 +95,31 @@ final class Bluetooth: NSObject {
     // MARK: - Connection
 
     /// Connects to a device seen before. False if iOS doesn't know it (choose it again).
+    /// The request doesn't time out: iOS keeps it and connects when the radio is on and in range, also while the
+    /// app is in the background.
     func connect(id: UUID, mode: RadioLink.Mode) -> Bool {
+        guard state == .poweredOn, let central else { return false }
+        // A connection iOS handed back after relaunching the app: carry on with it.
+        if let p = peripheral, p.identifier == id {
+            connectTimeout?.cancel()
+            ready = false
+            writeChar = nil
+            self.mode = mode
+            p.delegate = self
+            if p.state == .connected { p.discoverServices([serviceIDs.0]) } else { central.connect(p) }
+            return true
+        }
         disconnect()
-        guard state == .poweredOn, let central, let p = central.retrievePeripherals(withIdentifiers: [id]).first else { return false }
+        guard let p = central.retrievePeripherals(withIdentifiers: [id]).first else { return false }
         self.mode = mode
         peripheral = p
         p.delegate = self
         central.connect(p)
-        // Long enough to answer iOS's pairing question on the first connection to a radio.
-        connectTimeout = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(45))
-            guard !Task.isCancelled, let self, !self.ready, self.peripheral === p else { return }
-            self.fail("no answer from the radio (is it on and in range?)")
-        }
         return true
     }
+
+    /// True while a connection request is waiting for the radio.
+    var waiting: Bool { peripheral != nil && !ready && peripheral?.state != .connected }
 
     /// Ends the connection without reporting it.
     func disconnect() {
@@ -143,6 +158,17 @@ final class Bluetooth: NSObject {
 }
 
 extension Bluetooth: CBCentralManagerDelegate {
+    nonisolated func centralManager(_ c: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]) ?? []
+        MainActor.assumeIsolated {
+            // Keep the radio iOS kept for us; connect(id:mode:) picks it up.
+            if let p = restored.first {
+                peripheral = p
+                p.delegate = self
+            }
+        }
+    }
+
     nonisolated func centralManagerDidUpdateState(_ c: CBCentralManager) {
         MainActor.assumeIsolated {
             state = c.state
@@ -234,8 +260,9 @@ extension Bluetooth: CBPeripheralDelegate {
     nonisolated func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
         guard let v = c.value else { return }
         let bytes = [UInt8](v)
+        let from = c.uuid
         MainActor.assumeIsolated {
-            guard p === peripheral, ready else { return }
+            guard p === peripheral, ready, from == serviceIDs.2 else { return }
             onData?(bytes)
         }
     }

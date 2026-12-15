@@ -30,6 +30,9 @@ Bluetooth LE radios (Settings → Radio): KISS (KissTNC, Mobilinkd, or a radio w
 protocol (BTECH UV-PRO, Radioddity GA-5WB, Vero VR-N76: packets plus battery, channels and the APRS channel).
 Messages and beacons go out on the radio and/or APRS-IS (routing setting); our packets heard back through a
 digipeater are noted. Bluetooth Classic radios and TNCs can't be used from iOS.
+Background: with "Keep running in the background" on, location updates keep the app (APRS-IS, beacons,
+retries) running; otherwise a connected radio still wakes it for packets (bluetooth-central, with state
+restoration).
 Our packets use the tocall APZKHK (APZ = experimental), not APRS++'s APZMHA.
 
 ## Notes on the port

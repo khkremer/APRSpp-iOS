@@ -9,6 +9,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     var onUpdate: ((CLLocation) -> Void)?
     private var fast = false
+    /// Held while the app should keep running in the background (blue location pill in the status bar).
+    private var session: CLBackgroundActivitySession?
+    private(set) var background = false
 
     override init() {
         super.init()
@@ -20,6 +23,17 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         authorization = manager.authorizationStatus
         if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
         manager.startUpdatingLocation()
+    }
+
+    /// Keeps location updates, and so the whole app (APRS-IS, beacons, message retries), running in the
+    /// background. Works with "While Using" permission; it has to be switched on while the app is open.
+    func setBackground(_ on: Bool) {
+        guard on != background else { return }
+        background = on
+        manager.allowsBackgroundLocationUpdates = on
+        manager.pausesLocationUpdatesAutomatically = !on
+        manager.showsBackgroundLocationIndicator = on
+        if on { session = CLBackgroundActivitySession() } else { session?.invalidate(); session = nil }
     }
 
     /// Smart beaconing wants every fix (speed and course for corner pegging); otherwise every 500 m is plenty

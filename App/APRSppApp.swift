@@ -4,30 +4,27 @@ import UserNotifications
 @main
 struct APRSppApp: App {
     @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    @State private var engine = Engine()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environment(engine)
-                .task {
-                    appDelegate.engine = engine
-                    engine.start()
-                }
+                .environment(appDelegate.engine)
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { engine.becameActive() }
+                    if phase == .active { appDelegate.engine.becameActive() }
                 }
         }
     }
 }
 
-/// Shows message notifications while the app is open, and opens the conversation when one is tapped.
+/// Owns the engine and starts it at launch, also when iOS relaunches the app in the background for the radio
+/// (no screen then). Shows message notifications while the app is open, and opens the conversation when one is tapped.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    weak var engine: Engine?
+    let engine = Engine()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        engine.start()
         return true
     }
 
@@ -37,7 +34,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let peer = response.notification.request.content.userInfo["peer"] as? String else { return }
-        await MainActor.run { engine?.showPeer = peer }
+        await MainActor.run { engine.showPeer = peer }
     }
 }
 
@@ -101,7 +98,7 @@ struct LinkStatusBar: View {
     private var radioColor: Color {
         switch engine.radioState {
         case .connected: return .green
-        case .connecting: return .yellow
+        case .connecting, .waiting: return .yellow
         case .off: return .gray
         default: return .red
         }

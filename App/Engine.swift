@@ -65,6 +65,7 @@ final class Engine {
             if !config.sameRadio(as: oldValue) { restartRadio() }
             if config.radioDataChannel != oldValue.radioDataChannel, let l = radioLink { Task { await applyDataChannel(l) } }
             if config.beaconMode != oldValue.beaconMode { location.setFast(config.beaconMode == "smart") }
+            if config.keepRunning != oldValue.keepRunning { location.setBackground(config.keepRunning) }
         }
     }
 
@@ -90,7 +91,7 @@ final class Engine {
     let bluetooth = Bluetooth()
 
     enum RadioState: Equatable {
-        case off, noRadio, bluetoothOff, connecting, connected
+        case off, noRadio, bluetoothOff, connecting, waiting, connected
         case reconnecting(String)
 
         var label: String {
@@ -99,6 +100,7 @@ final class Engine {
             case .noRadio: return "No radio chosen"
             case .bluetoothOff: return "Bluetooth is off or not allowed"
             case .connecting: return "Connecting…"
+            case .waiting: return "Waiting for the radio (on and in range?)"
             case .connected: return "Connected"
             case .reconnecting(let why): return "Reconnecting: \(why)"
             }
@@ -133,6 +135,7 @@ final class Engine {
         guard !started else { return }
         started = true
         location.setFast(config.beaconMode == "smart")
+        location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
             self?.updateFilter()
             self?.checkSmartBeacon(loc)
@@ -255,7 +258,10 @@ final class Engine {
 
     func restartRadio() {
         radioRetry?.cancel()
-        closeRadio()
+        // The same radio again (after a drop, or the connection iOS restored at relaunch): keep the Bluetooth
+        // side, connect(id:mode:) carries on with it.
+        let same = config.radioOn && bluetooth.currentId != nil && bluetooth.currentId == UUID(uuidString: config.radioId)
+        closeRadio(keepBluetooth: same)
         guard config.radioOn else { radioState = .off; return }
         guard let id = UUID(uuidString: config.radioId) else { radioState = .noRadio; return }
         bluetooth.activate()
@@ -270,13 +276,21 @@ final class Engine {
         bluetooth.onData = { [weak self] bytes in self?.radioLink?.receive(bytes) }
         bluetooth.onClosed = { [weak self] why in self?.radioClosed(why) }
         if !bluetooth.connect(id: id, mode: config.radioProtocol) {
-            radioClosed("this phone doesn't know the radio any more; choose it again")
+            radioState = .noRadio
+            note("Radio: this phone doesn't know \(config.radioName) any more; choose it again")
+            return
+        }
+        // After a few seconds without a connection, say we're waiting for the radio rather than "connecting".
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard let self, self.radioState == .connecting, self.bluetooth.waiting else { return }
+            self.radioState = .waiting
         }
     }
 
-    private func closeRadio() {
+    private func closeRadio(keepBluetooth: Bool = false) {
         bluetooth.onClosed = nil
-        bluetooth.disconnect()
+        if !keepBluetooth { bluetooth.disconnect() }
         radioLink?.close()
         radioLink = nil
         radioInfo = nil
@@ -302,11 +316,20 @@ final class Engine {
     }
 
     private func radioClosed(_ why: String) {
+        let wasUp = radioLink != nil
         radioLink?.close()
         radioLink = nil
         radioInfo = nil
         note("Radio: \(why)")
         guard config.radioOn else { radioState = .off; return }
+        // A working connection that dropped (out of range, radio off): ask again at once. iOS holds the request
+        // and connects when the radio is back, even with the app in the background, where timers don't run.
+        if wasUp {
+            radioWait = 5
+            restartRadio()
+            return
+        }
+        // Something went wrong while setting up (wrong service, pairing declined): wait longer each time.
         let wait = radioWait
         radioWait = min(radioWait * 2, 60)
         radioState = .reconnecting("\(why) · in \(Int(wait)) s")
