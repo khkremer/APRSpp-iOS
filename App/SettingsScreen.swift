@@ -104,6 +104,8 @@ struct SettingsScreen: View {
                     Picker("Long messages", selection: $engine.config.longMessages) {
                         Text("Off").tag("off"); Text("Automatic").tag("auto"); Text("Always").tag("always")
                     }
+                    Picker("First retry after", selection: $engine.config.retryStepS) { ForEach([10, 30, 60], id: \.self) { Text("\($0) s").tag($0) } }
+                    Picker("Copies before giving up", selection: $engine.config.maxTries) { ForEach([3, 6, 10], id: \.self) { Text("\($0)").tag($0) } }
                     Toggle("Send again when the station is heard", isOn: $engine.config.retryWhenHeard)
                     if !engine.config.blocked.isEmpty {
                         NavigationLink("Blocked stations (\(engine.config.blocked.count))") { BlockedList() }
@@ -158,6 +160,7 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    Toggle("Nearest weather in the status bar", isOn: $engine.config.showWeather)
                     Stepper("Keep history for \(engine.config.keepDays) day\(engine.config.keepDays == 1 ? "" : "s")", value: $engine.config.keepDays, in: 1...30)
                     Button("Clear stations and packets", role: .destructive) { clearAsk = true }
                 } header: { Text("History") } footer: {
@@ -176,9 +179,15 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    NavigationLink("Diagnostics report") { DiagnosticsScreen() }
+                } footer: { Text("For when something isn't working: a summary of every part of the station, to copy or share.") }
+
+                Section {
                     LabeledContent("Version", value: Engine.version)
-                } footer: {
-                    Text("An iOS port of APRS++ by Michael N4MAH. Free software under the GNU GPL version 3 or later.")
+                    Link("N4MAH on QRZ", destination: URL(string: "https://www.qrz.com/db/N4MAH")!)
+                    Link("APRS++ website (Android)", destination: URL(string: "https://aprs.linology.tech")!)
+                } header: { Text("About") } footer: {
+                    Text("An iOS port of APRS++, created for the community, free of charge, by Michael N4MAH. Free software under the GNU GPL version 3 or later. Listening needs no licence; transmitting, on the radio or through the internet, needs an amateur radio licence. Map data © Apple and its providers. APRS was created by Bob Bruninga, WB4APR (SK); APRS is a registered trademark of APRS Software and Bob Bruninga.")
                 }
             }
             .navigationTitle("Settings")
@@ -255,5 +264,26 @@ private struct TacticalList: View {
             }
         }
         .navigationTitle("Tactical names")
+    }
+}
+
+private struct DiagnosticsScreen: View {
+    @Environment(Engine.self) private var engine
+    var body: some View {
+        let text = engine.diag.joined(separator: "\n")
+        List {
+            Section {
+                Button("Run") { engine.runDiagnostics() }
+                if !text.isEmpty {
+                    Button("Copy") { UIPasteboard.general.string = text }
+                    ShareLink(item: text) { Label("Share", systemImage: "square.and.arrow.up") }
+                }
+            } footer: { Text("Looks at every part of the station. It doesn't change anything.") }
+            if !text.isEmpty {
+                Section { Text(text).font(.caption2.monospaced()).textSelection(.enabled) }
+            }
+        }
+        .navigationTitle("Diagnostics")
+        .onAppear { if engine.diag.isEmpty { engine.runDiagnostics() } }
     }
 }

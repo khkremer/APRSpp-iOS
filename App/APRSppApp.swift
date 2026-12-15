@@ -24,7 +24,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     let engine = Engine()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let reply = UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: [], textInputButtonTitle: "Send", textInputPlaceholder: "Message")
+        let retry = UNNotificationAction(identifier: "retry", title: "Retry now")
+        let wait = UNNotificationAction(identifier: "wait", title: "Retry when heard")
+        let stop = UNNotificationAction(identifier: "stop", title: "Stop", options: .destructive)
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: "message", actions: [reply], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "failed", actions: [retry, wait, stop], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "failed-waiting", actions: [retry, stop], intentIdentifiers: []),
+        ])
         engine.start()
         return true
     }
@@ -34,8 +44,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard let peer = response.notification.request.content.userInfo["peer"] as? String else { return }
-        await MainActor.run { engine.showPeer = peer }
+        let info = response.notification.request.content.userInfo
+        guard let peer = info["peer"] as? String else { return }
+        let messageId = (info["messageId"] as? String).flatMap(UUID.init(uuidString:))
+        let text = (response as? UNTextInputNotificationResponse)?.userText
+        await MainActor.run {
+            switch response.actionIdentifier {
+            case "reply": if let text { engine.sendMessage(to: peer, text: text); engine.markRead(peer) }
+            case "retry", "wait", "stop": if let messageId { engine.messageAction(messageId, response.actionIdentifier) }
+            default: engine.showPeer = peer
+            }
+        }
     }
 }
 
@@ -92,6 +111,15 @@ struct LinkStatusBar: View {
                 Text("APRS-IS: " + engine.isState.label).lineLimit(1)
                 Spacer()
                 Text("\(engine.stations.count) stations").monospacedDigit()
+            }
+            if engine.config.showWeather, let w = engine.nearestWeather {
+                HStack(spacing: 6) {
+                    Text("🌤").font(.caption2)
+                    Text([w.row.tempF.map { "\($0)°F" }, w.row.windMph.map { "wind " + (w.row.windDir.map { compass($0) + " " } ?? "") + "\($0) mph" }]
+                            .compactMap { $0 }.joined(separator: " · ")).lineLimit(1)
+                    Spacer()
+                    Text([w.where, w.row.time.formatted(.relative(presentation: .numeric))].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+                }
             }
             if engine.config.radioOn {
                 HStack(spacing: 6) {

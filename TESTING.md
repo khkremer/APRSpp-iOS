@@ -117,3 +117,11 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Long-press → Place an object: appears on aprs.fi as an object; orange-ringed on our map; re-sent at the interval
 - [ ] Objects chip → swipe Remove: killed reports go out (3, 30 s apart) and it disappears from aprs.fi
 - [ ] Object with an expiry: removed by itself at that time
+
+## Notifications, retries, weather bar, diagnostics
+- [ ] Long-press an incoming-message notification → Reply: the reply is sent and the conversation is marked read
+- [ ] "Not delivered" notification buttons: Retry now / Retry when heard / Stop each do what they say
+- [ ] Settings → Messages: first-retry wait (10/30/60 s) and copies (3/6/10) change the retry timing
+- [ ] Status bar weather line: nearest report (temperature, wind, distance, age); off in Settings → History
+- [ ] Settings → Diagnostics report: Run, Copy, Share; radio section filled when the GA-5WB is connected
+- [ ] Settings → About: links open

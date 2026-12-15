@@ -43,6 +43,12 @@ struct Config: Codable, Equatable {
     /// Relay other stations' packets on the radio: "off", "fillin" (WIDE1-1) or "wide" (also WIDE2-N).
     var digipeater = "off"
 
+    /// Seconds before the first retry (each later wait one step longer), and copies sent before giving up.
+    var retryStepS = 30
+    var maxTries = 6
+    /// The nearest weather report in the status bar.
+    var showWeather = true
+
     /// Days to keep stations, weather, telemetry and the packet log (tracks: a day at most).
     var keepDays = 7
 
@@ -106,6 +112,9 @@ struct Config: Codable, Equatable {
         qrxAutoPull = v(.qrxAutoPull, d.qrxAutoPull)
         emergency = v(.emergency, d.emergency)
         keepDays = v(.keepDays, d.keepDays)
+        retryStepS = v(.retryStepS, d.retryStepS)
+        maxTries = v(.maxTries, d.maxTries)
+        showWeather = v(.showWeather, d.showWeather)
         positionSource = v(.positionSource, d.positionSource)
         fixedLat = v(.fixedLat, d.fixedLat)
         fixedLon = v(.fixedLon, d.fixedLon)

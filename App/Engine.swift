@@ -1,6 +1,7 @@
 import APRSCore
 import CoreLocation
 import Foundation
+import UIKit
 import UserNotifications
 
 /// A station (or object) last heard, as the map shows it.
@@ -104,6 +105,7 @@ final class Engine {
                 location.setFast(config.beaconMode == "smart" || config.emergency)
             }
             if config.keepRunning != oldValue.keepRunning { location.setBackground(config.keepRunning) }
+            if config.retryStepS != oldValue.retryStepS || config.maxTries != oldValue.maxTries { applyRetries() }
         }
     }
 
@@ -183,6 +185,7 @@ final class Engine {
         guard !started else { return }
         started = true
         loadHistory()
+        applyRetries()
         location.setFast(config.beaconMode == "smart" || config.emergency)
         location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
@@ -564,7 +567,8 @@ final class Engine {
         for m in book.justFailed {
             let to = MessageBook.wire(m).to
             alert(title: "Not delivered to \(show(to))",
-                  body: "\"\(m.text)\"" + (m.state == .waiting || config.retryWhenHeard ? " · goes again when they're heard" : ""), peer: m.peer)
+                  body: "\"\(m.text)\"" + (m.state == .waiting || config.retryWhenHeard ? " · goes again when they're heard" : ""), peer: m.peer,
+                  category: m.state == .waiting ? "failed-waiting" : "failed", messageId: m.id)
         }
         // RF group posts are local: radio only.
         for t in tx { transmit(t.info, links: t.rfOnly ? ["RF"] : links) }
@@ -680,6 +684,96 @@ final class Engine {
             }
         }
         if changed { MyObject.save(objects) }
+    }
+
+    // MARK: - Retries, notification actions, weather, diagnostics
+
+    private func applyRetries() {
+        book.retryStep = TimeInterval(config.retryStepS)
+        book.maxTries = config.maxTries
+    }
+
+    /// Buttons on a "not delivered" notification.
+    func messageAction(_ id: UUID, _ action: String) {
+        switch action {
+        case "retry": retryMessage(id)
+        case "wait": book.wait(id); book.save()
+        case "stop": stopMessage(id)
+        default: break
+        }
+    }
+
+    /// Packets heard per link, for the diagnostics report.
+    private(set) var rfHeard = 0
+    private(set) var isHeard = 0
+    @ObservationIgnored private var rfLastAt: Date?
+    @ObservationIgnored private var isLastAt: Date?
+
+    /// The weather to show in the status bar: anything from the last hour, nearest first; else up to 3 hours old.
+    var nearestWeather: (row: WeatherRow, call: String, where: String?)? {
+        let now = Date()
+        let candidates = weather.compactMap { call, rows -> (WeatherRow, String, Double?)? in
+            guard let r = rows.last, now.timeIntervalSince(r.time) < 3 * 3600, r.tempF != nil || r.windMph != nil else { return nil }
+            let d = stations[call].flatMap { s in myPosition.map { $0.distance(from: s.location) } }
+            return (r, call, d)
+        }
+        let best = candidates.min { a, b in
+            let fa = now.timeIntervalSince(a.0.time) < 3600, fb = now.timeIntervalSince(b.0.time) < 3600
+            if fa != fb { return fa }
+            return (a.2 ?? .infinity) < (b.2 ?? .infinity)
+        }
+        guard let best else { return nil }
+        let wherePart = stations[best.1].flatMap { distanceText(myPosition, $0) }
+        return (best.0, best.1, wherePart)
+    }
+
+    /// The diagnostics report: every part of the station. Doesn't change anything.
+    private(set) var diag: [String] = []
+
+    func runDiagnostics() {
+        var out: [String] = []
+        func ago(_ t: Date?) -> String { t.map { "\(Int(Date().timeIntervalSince($0)))s ago" } ?? "never" }
+        let c = config
+        out.append("APRS++ for iOS \(Self.version) · iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
+        out.append("== Summary ==")
+        out.append("Call sign: \(c.callsign.isEmpty ? "(not set)" : c.callsign)" + (!c.callsign.isEmpty && !Aprs.isValidCall(c.callsign) ? " — NOT VALID" : "")
+                   + " · sending \(c.transmit ? "allowed" : "OFF") · routing \(c.routing)")
+        out.append("Radio: \(c.radioOn ? c.radioName : "off") · \(c.radioProtocol.rawValue) · \(radioState.label) · heard \(rfHeard) packets, last \(ago(rfLastAt))")
+        out.append("Internet (APRS-IS): \(c.aprsIs ? "on" : "off") · \(c.server.isEmpty ? AprsIs.defaultServer : c.server) · \(isState.label) · heard \(isHeard) packets, last \(ago(isLastAt))")
+        out.append("Position: from \(c.positionSource) · " + (myPosition.map { String(format: "%.5f, %.5f, ±%.0f m, ", $0.coordinate.latitude, $0.coordinate.longitude, $0.horizontalAccuracy) + ago($0.timestamp) } ?? "none yet")
+                   + " · location permission \(location.authorization.rawValue) · background \(c.keepRunning ? "on" : "off")")
+        out.append("Beacons: \(c.beaconMode)" + (c.beaconMode == "fixed" ? " every \(c.beaconMinutes) min" : "") + " · format \(c.beaconFormat.rawValue) · last \(ago(lastBeacon))"
+                   + (c.emergency ? " · EMERGENCY ON" : "") + " · path \(c.path)" + (heardBy.isEmpty ? "" : " · repeated by " + heardBy.joined(separator: ", ")))
+        out.append("Digipeater: \(c.digipeater)" + (c.digipeater != "off" ? " · relayed \(relayCount)" : ""))
+        out.append("Messages: \(book.messages.count) stored, \(book.messages.filter(\.pending).count) being sent · retries every \(c.retryStepS) s, \(c.maxTries) copies")
+        out.append("Stations: \(stations.count) · friends \(friends.count) · objects \(objects.count)")
+        if let i = radioInfo {
+            out.append("")
+            out.append("== Bluetooth radio ==")
+            if let d = i.dev { out.append("Radio: vendor \(d.vendorId) product \(d.productId) hw \(d.hwVer) firmware \(d.softVer), \(d.channelCount) channels") }
+            if let s = i.settings {
+                out.append("Settings: squelch \(s.squelch), KISS TNC \(s.kissEnabled ? "on" : "off"), KISS TX delay \(s.kissTxDelay * 10) ms, tail \(s.kissTxTail * 10) ms, data channel \(s.dataChannel.map { String($0 + 1) } ?? "current")")
+                out.append("Audio: mic gain \(s.micGain)/7, noise suppression \(s.noiseSuppression ? "ON" : "off"), VOX \(s.vox ? "on" : "off"), GPS \(s.gpsOn ? "on" : "off")")
+            }
+            if let ch = i.aprsChannel {
+                out.append("APRS goes out on: \(ch.label)" + (ch.txDisabled ? " — TX DISABLED" : "") + (ch.isAprs ? "" : " — not an APRS frequency"))
+                out.append("That channel: \(ch.wide ? "wide" : "NARROW"), \(ch.powerLabel) power, TX " + String(format: "%.4f MHz", Double(ch.txHz) / 1e6))
+            }
+            if let b = i.bss { out.append("Radio's own beacon: format \(b.aprsFormat ? "APRS" : "BSS"), \(b.callsign)-\(b.ssid), sharing \(b.shareLocation ? "on" : "off")") }
+            if let p = i.batteryPct { out.append("Battery: \(p)%") }
+            if let st = i.status {
+                out.append("Status: \(st.inTx ? "transmitting" : st.inRx ? "receiving" : "idle"), squelch \(st.squelchOpen ? "open" : "closed"), GPS \(st.gpsLocked ? "locked" : "no fix"), channel \(st.channel + 1)")
+            }
+            // Things upstream found stop digipeaters hearing the radio.
+            if let s = i.settings, s.kissEnabled == false || config.radioProtocol == .kiss, s.kissTxDelay < 20 {
+                out.append("⚠️ KISS TX delay is \(s.kissTxDelay * 10) ms: digipeaters miss the start of packets. Set about 300 ms on the radio.")
+            }
+            if i.settings?.noiseSuppression == true { out.append("⚠️ Noise suppression is on: it can distort packet tones. Try it off.") }
+        }
+        out.append("")
+        out.append("== Recent notes ==")
+        out.append(contentsOf: log.prefix(12).reversed())
+        diag = out
     }
 
     // MARK: - History
@@ -876,12 +970,14 @@ final class Engine {
     }
 
     /// A notification that isn't a message (friends, emergencies, failures); tapping it opens [peer]'s conversation.
-    private func alert(title: String, body: String, peer: String) {
+    private func alert(title: String, body: String, peer: String, category: String? = nil, messageId: UUID? = nil) {
         let c = UNMutableNotificationContent()
+        if let category { c.categoryIdentifier = category }
+        if let messageId { c.userInfo["messageId"] = messageId.uuidString }
         c.title = title
         c.body = body
         c.sound = .default
-        c.userInfo = ["peer": peer]
+        c.userInfo["peer"] = peer
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 
@@ -1068,7 +1164,7 @@ final class Engine {
     // MARK: - Received packets
 
     func receive(_ frame: Ax25Frame, via: String) {
-        if via == "RF" { digipeat(frame) }
+        if via == "RF" { digipeat(frame); rfHeard += 1; rfLastAt = Date() } else { isHeard += 1; isLastAt = Date() }
         let pkt = Aprs.parse(frame)
         addPacket(PacketEntry(time: Date(), via: via, packet: pkt, line: frame.toTnc2()))
         let src = pkt.source.uppercased()
@@ -1169,6 +1265,8 @@ final class Engine {
         c.sound = .default
         c.threadIdentifier = m.peer
         c.userInfo = ["peer": m.peer]
+        // Reply from the notification (not in rooms the user only reads).
+        if !m.peer.hasPrefix(Room.BULLETINS) { c.categoryIdentifier = "message" }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: m.id.uuidString, content: c, trigger: nil))
     }
 

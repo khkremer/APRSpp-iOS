@@ -337,6 +337,12 @@ public struct MessageBook: Codable, Equatable, Sendable {
         messages[i].state = .queued; messages[i].tries = 0; messages[i].nextTry = nil
     }
 
+    /// Holds a failed message until its station is heard again.
+    public mutating func wait(_ id: UUID) {
+        guard let i = messages.firstIndex(where: { $0.id == id }), messages[i].outgoing else { return }
+        messages[i].state = .waiting; messages[i].nextTry = nil
+    }
+
     /// Stops retrying a message.
     public mutating func stop(_ id: UUID) {
         guard let i = messages.firstIndex(where: { $0.id == id }), messages[i].pending else { return }
