@@ -76,40 +76,33 @@ struct RadioScreen: View {
     }
 }
 
-/// Scans for Bluetooth LE devices and lets the user pick one.
+/// Scans for Bluetooth LE devices and lets the user pick one: radios and TNCs only, unless asked for all.
 struct RadioPicker: View {
     @Environment(Engine.self) private var engine
     @Environment(\.dismiss) private var dismiss
+    @State private var showAll = false
 
     var body: some View {
-        let devices = engine.bluetooth.found.values.sorted { ($0.kiss ? 0 : 1, -$0.rssi) < ($1.kiss ? 0 : 1, -$1.rssi) }
+        let all = engine.bluetooth.found.values.sorted { ($0.relevant ? 0 : 1, -($0.rssi ?? 0)) < ($1.relevant ? 0 : 1, -($1.rssi ?? 0)) }
+        let devices = showAll ? all : all.filter(\.relevant)
         List {
             Section {
                 ForEach(devices) { d in
-                    Button {
-                        engine.chooseRadio(id: d.id, name: d.name)
-                        if d.kiss && engine.config.radioProtocol == .benshi { engine.config.radioProtocol = .kiss }
-                        dismiss()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(d.name).foregroundStyle(.primary)
-                                if d.kiss { Text("KISS TNC").font(.caption).foregroundStyle(.secondary) }
-                            }
-                            Spacer()
-                            if d.id.uuidString == engine.config.radioId { Image(systemName: "checkmark") }
-                            Text("\(d.rssi) dBm").font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                        }
-                    }
+                    Button { choose(d) } label: { row(d) }
                 }
             } footer: {
-                Text("Turn the radio's Bluetooth on (or put the TNC in range). Devices advertising the KISS service are listed first.")
+                Text("Turn the radio's Bluetooth on (or put the TNC in range). Radios are recognised by their Bluetooth service or model name (UV-PRO, GA-5WB, VR-N76…); KISS TNCs by the KISS service.")
+            }
+            Section {
+                Toggle("Show all Bluetooth devices", isOn: $showAll)
+            } footer: {
+                Text("If your radio or TNC isn't listed, it may not say what it is: show everything and pick it by name.")
             }
         }
         .overlay {
             if devices.isEmpty {
                 if engine.bluetooth.state == .poweredOn || engine.bluetooth.state == .unknown {
-                    ProgressView("Looking for Bluetooth devices…")
+                    ProgressView("Looking for radios and TNCs…")
                 } else {
                     ContentUnavailableView("Bluetooth is off", systemImage: "antenna.radiowaves.left.and.right.slash",
                                            description: Text("Turn Bluetooth on, and allow APRS++ to use it in the Settings app."))
@@ -119,5 +112,32 @@ struct RadioPicker: View {
         .navigationTitle("Choose radio")
         .onAppear { engine.bluetooth.startScan() }
         .onDisappear { engine.bluetooth.stopScan() }
+    }
+
+    private func choose(_ d: Bluetooth.Found) {
+        engine.chooseRadio(id: d.id, name: d.name)
+        // Pick the connection type that matches what the device says it is.
+        switch d.kind {
+        case .kiss: engine.config.radioProtocol = .kiss
+        case .radio: engine.config.radioProtocol = .benshi
+        case .other: break
+        }
+        dismiss()
+    }
+
+    private func row(_ d: Bluetooth.Found) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(d.name).foregroundStyle(.primary)
+                switch d.kind {
+                case .kiss: Text("KISS TNC").font(.caption).foregroundStyle(.secondary)
+                case .radio: Text("Radio").font(.caption).foregroundStyle(.secondary)
+                case .other: EmptyView()
+                }
+            }
+            Spacer()
+            if d.id.uuidString == engine.config.radioId { Image(systemName: "checkmark") }
+            Text(d.rssi.map { "\($0) dBm" } ?? "connected").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
     }
 }

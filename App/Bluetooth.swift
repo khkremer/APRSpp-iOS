@@ -9,11 +9,25 @@ import Foundation
 @MainActor @Observable
 final class Bluetooth: NSObject {
     struct Found: Identifiable, Equatable {
+        enum Kind { case kiss, radio, other }
         let id: UUID
         var name: String
-        var rssi: Int
-        /// Advertises the BLE KISS service.
-        var kiss: Bool
+        /// nil for a device already connected to the phone (not advertising, so no signal reading).
+        var rssi: Int?
+        var kind: Kind
+        var relevant: Bool { kind != .other }
+    }
+
+    /// Model names of radios that speak the BTECH/Benshi protocol (or have a KISS TNC), and of BLE KISS TNCs,
+    /// for devices that don't put their service in the advertisement. Matched case-insensitively.
+    static let radioNames = ["UV-PRO", "UV-50PRO", "GMRS-PRO", "GA-5WB", "VR-N76", "VR-N7500", "VR-N7600", "BTECH", "BENSHI"]
+    static let tncNames = ["KISSTNC", "MOBILINKD", "TNC"]
+
+    static func kind(name: String, services: [CBUUID]) -> Found.Kind {
+        let n = name.uppercased()
+        if services.contains(kissService) || tncNames.contains(where: n.contains) { return .kiss }
+        if services.contains(benshiService) || radioNames.contains(where: n.contains) { return .radio }
+        return .other
     }
 
     static let kissService = CBUUID(string: "00000001-ba2a-46c9-ae49-01b0961f68bb")
@@ -55,7 +69,17 @@ final class Bluetooth: NSObject {
         activate()
         found = [:]
         scanning = true
-        if state == .poweredOn { central?.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]) }
+        guard state == .poweredOn, let central else { return }
+        // A radio already connected to the phone (e.g. paired in iOS Settings) stops advertising: list it too.
+        for p in central.retrieveConnectedPeripherals(withServices: [Self.kissService, Self.benshiService]) {
+            let services = p.services?.map(\.uuid) ?? []
+            let kind = Self.kind(name: p.name ?? "", services: services)
+            found[p.identifier] = Found(id: p.identifier, name: p.name ?? "Connected device", rssi: nil,
+                                        kind: kind == .other ? .radio : kind)
+        }
+        // Everything is scanned (not only the two services): not every radio puts its service in the
+        // advertisement, so the list is filtered by service or model name instead.
+        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
 
     func stopScan() {
@@ -135,8 +159,10 @@ extension Bluetooth: CBCentralManagerDelegate {
         MainActor.assumeIsolated {
             // Unnamed devices are mostly phones, watches and headphones: leave them out.
             guard let name, !name.isEmpty, r < 0 else { return }
-            let kiss = services.contains(Self.kissService) || (found[id]?.kiss ?? false)
-            found[id] = Found(id: id, name: name, rssi: r, kiss: kiss)
+            var kind = Self.kind(name: name, services: services)
+            // The service may only be in some advertisements (or the scan response): keep what was seen.
+            if kind == .other, let old = found[id]?.kind { kind = old }
+            found[id] = Found(id: id, name: name, rssi: r, kind: kind)
         }
     }
 
