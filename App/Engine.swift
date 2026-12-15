@@ -62,6 +62,8 @@ final class Engine {
             guard config != oldValue else { return }
             config.save()
             if !config.sameLink(as: oldValue) { reconnect() } else { updateFilter() }
+            if !config.sameRadio(as: oldValue) { restartRadio() }
+            if config.radioDataChannel != oldValue.radioDataChannel, let l = radioLink { Task { await applyDataChannel(l) } }
             if config.beaconMode != oldValue.beaconMode { location.setFast(config.beaconMode == "smart") }
         }
     }
@@ -79,10 +81,36 @@ final class Engine {
     var showPeer: String?
 
     private(set) var lastBeacon: Date?
+    /// Digipeaters heard repeating our last beacon.
+    private(set) var heardBy: [String] = []
     private var lastBeaconCourse: Double?
     private var lastQueryAnswer = Date.distantPast
 
     let location = LocationProvider()
+    let bluetooth = Bluetooth()
+
+    enum RadioState: Equatable {
+        case off, noRadio, bluetoothOff, connecting, connected
+        case reconnecting(String)
+
+        var label: String {
+            switch self {
+            case .off: return "Off"
+            case .noRadio: return "No radio chosen"
+            case .bluetoothOff: return "Bluetooth is off or not allowed"
+            case .connecting: return "Connecting…"
+            case .connected: return "Connected"
+            case .reconnecting(let why): return "Reconnecting: \(why)"
+            }
+        }
+    }
+
+    private(set) var radioState: RadioState = .off
+    /// What the radio said about itself (radio protocol only).
+    private(set) var radioInfo: RadioInfo?
+    private var radioLink: RadioLink?
+    private var radioRetry: Task<Void, Never>?
+    private var radioWait: Double = 5
 
     private var link: AprsIsLink?
     private var lastFilter = ""
@@ -110,6 +138,12 @@ final class Engine {
             self?.checkSmartBeacon(loc)
         }
         location.start()
+        bluetooth.onStateChange = { [weak self] in
+            // Bluetooth became ready (or was switched on again): connect if we should be and aren't.
+            guard let self, self.config.radioOn, self.radioLink == nil else { return }
+            self.restartRadio()
+        }
+        restartRadio()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
         reconnect()
         ticker = Task { [weak self] in
@@ -217,27 +251,195 @@ final class Engine {
         }
     }
 
-    // MARK: - Sending
+    // MARK: - Radio (Bluetooth LE)
 
-    /// A frame from us. Text goes as UTF-8 (ASCII is unchanged; emoji and accents show on phones and newer radios).
-    private func ourFrame(_ info: String, dest: String = Beacon.TOCALL) -> Ax25Frame {
-        Ax25Frame(source: myCall, dest: dest, path: [], info: Array(info.utf8))
+    func restartRadio() {
+        radioRetry?.cancel()
+        closeRadio()
+        guard config.radioOn else { radioState = .off; return }
+        guard let id = UUID(uuidString: config.radioId) else { radioState = .noRadio; return }
+        bluetooth.activate()
+        switch bluetooth.state {
+        case .poweredOn: break
+        // Still starting up: onStateChange calls back.
+        case .unknown, .resetting: radioState = .connecting; return
+        default: radioState = .bluetoothOff; return
+        }
+        radioState = .connecting
+        bluetooth.onReady = { [weak self] in self?.radioReady() }
+        bluetooth.onData = { [weak self] bytes in self?.radioLink?.receive(bytes) }
+        bluetooth.onClosed = { [weak self] why in self?.radioClosed(why) }
+        if !bluetooth.connect(id: id, mode: config.radioProtocol) {
+            radioClosed("this phone doesn't know the radio any more; choose it again")
+        }
     }
 
-    /// Sends on APRS-IS if we may. True if it went out.
+    private func closeRadio() {
+        bluetooth.onClosed = nil
+        bluetooth.disconnect()
+        radioLink?.close()
+        radioLink = nil
+        radioInfo = nil
+    }
+
+    private func radioReady() {
+        let bt = bluetooth
+        let link = RadioLink(mode: config.radioProtocol) { bytes in bt.write(bytes) }
+        link.onFrame = { [weak self] f in self?.receive(f, via: "RF") }
+        link.onInfo = { [weak self] t in self?.note("Radio: \(t)") }
+        link.onEvent = { [weak self] type, data in self?.radioEvent(type, data) }
+        // HTCommander sends on the current channel (VFO A).
+        link.txChannel = { [weak self] in self?.radioInfo?.settings?.channelA }
+        link.channelBusy = { [weak self] in
+            guard let st = self?.radioInfo?.status else { return false }
+            return (st.rssi ?? 0) > 0 || st.inTx
+        }
+        radioLink = link
+        radioState = .connected
+        radioWait = 5
+        note("Radio: connected to \(bluetooth.connectedName ?? config.radioName) (\(config.radioProtocol == .benshi ? "radio protocol" : "KISS"))")
+        if config.radioProtocol == .benshi { Task { await radioSession(link) } }
+    }
+
+    private func radioClosed(_ why: String) {
+        radioLink?.close()
+        radioLink = nil
+        radioInfo = nil
+        note("Radio: \(why)")
+        guard config.radioOn else { radioState = .off; return }
+        let wait = radioWait
+        radioWait = min(radioWait * 2, 60)
+        radioState = .reconnecting("\(why) · in \(Int(wait)) s")
+        radioRetry?.cancel()
+        radioRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            self?.restartRadio()
+        }
+    }
+
+    /// Radio protocol: reads everything once, applies the chosen APRS channel, then keeps battery and status fresh.
+    private func radioSession(_ link: RadioLink) async {
+        var info = RadioInfo()
+        if let d = await link.ask(Benshi.GET_DEV_INFO, Benshi.DEV_INFO_BODY) { info.dev = DevInfo.parse(d) }
+        if info.dev == nil { note("Radio didn't answer the device-info request; is its KISS TNC still on? (Then choose KISS.)") }
+        if let d = await link.ask(Benshi.READ_SETTINGS) { info.settings = RadioSettings.parse(d) }
+        if let d = await link.ask(Benshi.READ_BSS_SETTINGS, Benshi.BSS_BODY) { info.bss = BssInfo.parse(d) }
+        if let d = await link.ask(Benshi.GET_HT_STATUS) { info.status = RadioStatus.parse(d) }
+        info.batteryPct = await readBattery(link)
+        guard radioLink === link else { return }
+        radioInfo = info
+        var channels: [RadioChannel] = []
+        for i in 0..<min(info.dev?.channelCount ?? 0, 256) {
+            if let d = await link.ask(Benshi.READ_RF_CH, [UInt8(i)]), let ch = RadioChannel.parse(d) { channels.append(ch) }
+            guard radioLink === link else { return }
+        }
+        radioInfo?.channels = channels
+        radioInfo?.loading = false
+        if let dev = info.dev {
+            note("Radio: firmware \(dev.softVer), \(channels.count) channels, battery \(info.batteryPct.map { "\($0)%" } ?? "?")")
+        }
+        await applyDataChannel(link)
+        while radioLink === link && !link.closed {
+            try? await Task.sleep(for: .seconds(60))
+            guard radioLink === link else { return }
+            if let pct = await readBattery(link) { radioInfo?.batteryPct = pct }
+            if let d = await link.ask(Benshi.GET_HT_STATUS), let st = RadioStatus.parse(d) { radioInfo?.status = st }
+        }
+    }
+
+    private func readBattery(_ link: RadioLink) async -> Int? {
+        // status, power-status type (2 bytes), value
+        guard let r = await link.request(Benshi.READ_STATUS, Benshi.BATTERY_PERCENT_BODY), r.first == 0, r.count >= 4 else { return nil }
+        return Int(r[3])
+    }
+
+    /// Points the radio's APRS/data channel at the memory chosen in settings (some radios forget it).
+    private func applyDataChannel(_ link: RadioLink) async {
+        let want = config.radioDataChannel
+        guard want != -1, let s = radioInfo?.settings else { return }
+        let target: Int? = want == -2 ? nil : want
+        guard s.dataChannel != target else { return }
+        let updated = s.withDataChannel(target)
+        let r = await link.request(Benshi.WRITE_SETTINGS, updated.raw)
+        if r?.first == 0 {
+            radioInfo?.settings = updated
+            note("Radio: APRS now goes out on " + (radioInfo?.aprsChannel?.label ?? "the current channel"))
+        } else {
+            note("Radio refused the APRS channel change (status \(r?.first.map(String.init) ?? "none"))")
+        }
+    }
+
+    private func radioEvent(_ type: Int, _ data: [UInt8]) {
+        switch type {
+        case Benshi.EVENT_HT_STATUS_CHANGED: if let st = RadioStatus.parse(data) { radioInfo?.status = st }
+        case Benshi.EVENT_HT_SETTINGS_CHANGED: if let st = RadioSettings.parse(data) { radioInfo?.settings = st }
+        case Benshi.EVENT_HT_CH_CHANGED:
+            if let ch = RadioChannel.parse(data), let i = radioInfo?.channels.firstIndex(where: { $0.id == ch.id }) { radioInfo?.channels[i] = ch }
+        default: break
+        }
+    }
+
+    /// Chooses the radio to use (from the scan list).
+    func chooseRadio(id: UUID, name: String) {
+        config.radioName = name
+        config.radioId = id.uuidString
+        config.radioOn = true
+    }
+
+    // MARK: - Sending
+
+    /// A frame from us: on the radio with our path, on APRS-IS without one (the server line gets TCPIP*).
+    /// Text goes as UTF-8 (ASCII is unchanged; emoji and accents show on phones and newer radios).
+    private func ourFrame(_ info: String, dest: String = Beacon.TOCALL, rf: Bool) -> Ax25Frame {
+        Ax25Frame(source: myCall, dest: dest, path: rf ? config.pathList : [], info: Array(info.utf8))
+    }
+
+    /// The radio link is up.
+    var radioUp: Bool { radioLink.map { !$0.closed } ?? false }
+
+    /// Which links our packets go out on, by the routing setting and what's connected ("RF", "IS").
+    private func txLinks() -> [String] {
+        let rf = radioUp, inet = isVerified
+        switch config.routing {
+        case "rf": return rf ? ["RF"] : []
+        case "is": return inet ? ["IS"] : []
+        case "rf_first": return rf ? ["RF"] : (inet ? ["IS"] : [])
+        default: return (rf ? ["RF"] : []) + (inet ? ["IS"] : [])
+        }
+    }
+
+    /// Sends an info field from us on [links] (by default, as routing says). Returns the links it went out on.
     @discardableResult
-    private func transmit(_ f: Ax25Frame) -> Bool {
-        guard canSend, isVerified, let link else { return false }
-        link.write(AprsIs.line(for: f))
-        addPacket(PacketEntry(time: Date(), via: "TX APRS-IS", packet: Aprs.parse(f), line: AprsIs.line(for: f)))
-        return true
+    private func transmit(_ info: String, dest: String = Beacon.TOCALL, links: [String]? = nil) -> [String] {
+        guard canSend else { return [] }
+        var sent: [String] = []
+        for l in links ?? txLinks() {
+            if l == "RF", let radio = radioLink, !radio.closed {
+                let f = ourFrame(info, dest: dest, rf: true)
+                do {
+                    try radio.send(f)
+                    sent.append(l)
+                    addPacket(PacketEntry(time: Date(), via: "TX RF", packet: Aprs.parse(f), line: f.toTnc2()))
+                } catch {
+                    note("Can't send on the radio: \(error) (check your callsign and path)")
+                }
+            } else if l == "IS", isVerified, let link {
+                let f = ourFrame(info, dest: dest, rf: false)
+                link.write(AprsIs.line(for: f))
+                sent.append(l)
+                addPacket(PacketEntry(time: Date(), via: "TX APRS-IS", packet: Aprs.parse(f), line: AprsIs.line(for: f)))
+            }
+        }
+        return sent
     }
 
     /// Sends what the message queue says is due (every second).
     private func pump() {
         let before = book
-        let tx = book.due(now: Date(), canSend: canSend && isVerified, via: "APRS-IS")
-        for t in tx { transmit(ourFrame(t.info)) }
+        let links = txLinks()
+        let tx = book.due(now: Date(), canSend: canSend && !links.isEmpty, via: links.map { $0 == "RF" ? "RF" : "APRS-IS" }.joined(separator: "+"))
+        for t in tx { transmit(t.info, links: links) }
         if book != before { book.save() }
     }
 
@@ -260,7 +462,7 @@ final class Engine {
     func beaconNow() -> String? {
         guard canSend else { return "Set your callsign and turn on sending in Settings first." }
         guard let loc = location.last else { return "No location yet." }
-        guard isVerified else { return "Not connected to APRS-IS with a verified login." }
+        guard !txLinks().isEmpty else { return "Not connected: no radio, and no verified APRS-IS login." }
         let course = loc.movingCourse.map { Int($0) }
         let b = Beacon.build(
             lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
@@ -268,9 +470,11 @@ final class Engine {
             altitudeM: loc.verticalAccuracy > 0 ? Int(loc.altitude) : nil,
             symbol: config.symbol, comment: config.comment, format: config.beaconFormat, micEStatus: config.micEStatus
         )
-        guard transmit(ourFrame(b.info, dest: b.dest)) else { return "Couldn't send." }
+        let sent = transmit(b.info, dest: b.dest)
+        guard !sent.isEmpty else { return "Couldn't send." }
         lastBeacon = Date()
         lastBeaconCourse = loc.movingCourse
+        heardBy = []   // start over: which digipeaters repeat this one
         return nil
     }
 
@@ -278,7 +482,7 @@ final class Engine {
 
     /// Fixed-interval beacons, and the smart beacon's slow rate when no GPS updates arrive (parked indoors).
     private func checkTimedBeacon() {
-        guard canSend, isVerified else { return }
+        guard canSend, !txLinks().isEmpty else { return }
         switch config.beaconMode {
         case "fixed": if secondsSinceBeacon >= config.beaconMinutes * 60 { beaconNow() }
         case "smart": if secondsSinceBeacon >= SmartBeacon.preset(config.smartPreset).slowRate { beaconNow() }
@@ -287,7 +491,7 @@ final class Engine {
     }
 
     private func checkSmartBeacon(_ loc: CLLocation) {
-        guard config.beaconMode == "smart", canSend, isVerified else { return }
+        guard config.beaconMode == "smart", canSend, !txLinks().isEmpty else { return }
         let sb = SmartBeacon.preset(config.smartPreset)
         if sb.due(secondsSinceLast: secondsSinceBeacon, speedMph: loc.speedMph, course: loc.movingCourse, lastCourse: lastBeaconCourse) {
             beaconNow()
@@ -311,8 +515,19 @@ final class Engine {
         let pkt = Aprs.parse(frame)
         addPacket(PacketEntry(time: Date(), via: via, packet: pkt, line: frame.toTnc2()))
         let src = pkt.source.uppercased()
-        // Our own packets coming back: nothing to do.
-        if !myCall.isEmpty && src == myCall { return }
+        if !myCall.isEmpty && src == myCall {
+            // Our own packet heard back on the radio through a digipeater: it made it on the air.
+            if via == "RF" && frame.path.contains(where: { $0.hasSuffix("*") }) {
+                // Who repeated it: the digipeaters marked used, by callsign (not WIDEn-N aliases).
+                let digis = frame.path.filter { $0.hasSuffix("*") }.map { String($0.dropLast()) }
+                    .filter { Aprs.isValidCall($0) && !$0.hasPrefix("WIDE") }
+                if !digis.isEmpty, let b = lastBeacon, Date().timeIntervalSince(b) < 120 {
+                    for d in digis where !heardBy.contains(d) { heardBy.append(d) }
+                }
+                if case .message(let m) = pkt.data, let id = m.id { book.digipeated(to: m.addressee, id: id); book.save() }
+            }
+            return
+        }
         switch pkt.data {
         case .position(let p):
             let name = p.objectName ?? pkt.source
@@ -340,7 +555,8 @@ final class Engine {
     private func incoming(from peer: String, _ m: AprsData.Message, via: String) {
         let now = Date()
         let r = book.receive(from: peer, m, via: via, now: now, viewing: openPeer == peer)
-        if let ack = r.ack { transmit(ourFrame(ack)) }
+        // Answer on the link it came in on.
+        if let ack = r.ack { transmit(ack, links: [via == "RF" ? "RF" : "IS"]) }
         if r.positionQuery {
             let answered = config.answerQueries && canSend && now.timeIntervalSince(lastQueryAnswer) > 60
             if answered { lastQueryAnswer = now; beaconNow() }

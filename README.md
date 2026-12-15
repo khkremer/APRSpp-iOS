@@ -26,6 +26,10 @@ So far it works as an APRS-IS station: it receives (range filter on the phone's 
 map and packets in a list, and with sending turned on it messages (acks, retries, splitting long messages,
 notifications) and beacons its position (Mic-E, compressed or plain; by hand, every N minutes or by smart
 beaconing). Beacons only go out while the app is open, for now. Messages are kept in Application Support/messages.json.
+Bluetooth LE radios (Settings → Radio): KISS (KissTNC, Mobilinkd, or a radio with its KISS TNC on) or the radio's own
+protocol (BTECH UV-PRO, Radioddity GA-5WB, Vero VR-N76: packets plus battery, channels and the APRS channel).
+Messages and beacons go out on the radio and/or APRS-IS (routing setting); our packets heard back through a
+digipeater are noted. Bluetooth Classic radios and TNCs can't be used from iOS.
 Our packets use the tocall APZKHK (APZ = experimental), not APRS++'s APZMHA.
 
 ## Notes on the port

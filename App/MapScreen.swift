@@ -49,7 +49,10 @@ struct MapScreen: View {
         .alert(beaconMessage ?? "", isPresented: Binding(get: { beaconMessage != nil }, set: { if !$0 { beaconMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            if let last = engine.lastBeacon { Text("Last beacon \(last.formatted(date: .omitted, time: .shortened)). \(engine.beaconPlan).") }
+            if let last = engine.lastBeacon {
+                Text("Last beacon \(last.formatted(date: .omitted, time: .shortened)). \(engine.beaconPlan)."
+                     + (engine.heardBy.isEmpty ? "" : " Repeated by " + engine.heardBy.joined(separator: ", ") + "."))
+            }
         }
     }
 }

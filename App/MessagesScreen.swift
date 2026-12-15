@@ -79,8 +79,8 @@ struct ConversationView: View {
             if !engine.canSend {
                 Text("Sending is off: set your callsign and turn on sending in Settings.")
                     .font(.caption).frame(maxWidth: .infinity).padding(8).background(.yellow.opacity(0.3))
-            } else if !engine.isVerified {
-                Text("Not connected to APRS-IS: messages wait until it is.")
+            } else if !engine.isVerified && !engine.radioUp {
+                Text("No radio and no verified APRS-IS connection: messages wait until there is one.")
                     .font(.caption).frame(maxWidth: .infinity).padding(8).background(.yellow.opacity(0.3))
             }
             ScrollViewReader { proxy in
@@ -161,7 +161,8 @@ private struct Bubble: View {
         guard m.outgoing else { return t }
         switch m.state {
         case .queued: return "\(t) · waiting to send"
-        case .sent: return "\(t) · sent, no ack yet (try \(m.tries))"
+        case .sent: return "\(t) · sent via \(m.via), no ack yet (try \(m.tries))"
+        case .digipeated: return "\(t) · heard digipeated, no ack yet (try \(m.tries))"
         case .delivered: return "\(t) · delivered ✓"
         case .rejected: return "\(t) · rejected"
         case .failed: return "\(t) · not delivered (hold to send again)"

@@ -36,6 +36,7 @@ targets:
         UILaunchScreen: {}
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSBluetoothAlwaysUsageDescription: APRS++ connects to your radio or TNC over Bluetooth to send and receive APRS packets.
         NSLocationWhenInUseUsageDescription: APRS++ uses your location to show stations near you and, when you turn beaconing on, to send your position.
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:

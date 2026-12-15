@@ -7,6 +7,8 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
         case queued
         /// Ours, sent at least once, no ack yet (retries continue).
         case sent
+        /// Ours, heard repeated by a digipeater: it made it on the air (retries continue until the ack).
+        case digipeated
         case delivered
         case rejected
         /// Ours, out of tries.
@@ -38,7 +40,7 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
         self.time = time; self.read = read; self.via = via
     }
 
-    public var pending: Bool { outgoing && (state == .queued || state == .sent) }
+    public var pending: Bool { outgoing && (state == .queued || state == .sent || state == .digipeated) }
 }
 
 /// Conversations and the outgoing queue, with APRS++'s rules: duplicates dropped, acks answered, our messages
@@ -90,6 +92,13 @@ public struct MessageBook: Codable, Equatable, Sendable {
     /// A note in a conversation that isn't a real message (e.g. "asked for your position").
     public mutating func note(peer: String, text: String, now: Date, read: Bool = false) {
         messages.append(ChatMessage(peer: peer.uppercased(), outgoing: false, text: text, msgId: nil, state: .received, time: now, read: read))
+    }
+
+    /// Our message to [peer] heard back through a digipeater.
+    public mutating func digipeated(to peer: String, id: String) {
+        guard let i = messages.lastIndex(where: { $0.outgoing && $0.peer == peer.uppercased() && $0.msgId == id }),
+              messages[i].state == .sent || messages[i].state == .queued else { return }
+        messages[i].state = .digipeated
     }
 
     public mutating func ack(from peer: String, id: String) { mark(peer: peer.uppercased(), id: id, .delivered) }
@@ -149,7 +158,7 @@ public struct MessageBook: Codable, Equatable, Sendable {
             messages[i].via = via
             messages[i].tries += 1
             if m.msgId == nil { messages[i].state = .posted; messages[i].nextTry = nil; continue }
-            messages[i].state = .sent
+            if m.state == .queued { messages[i].state = .sent }
             let wait = min(retryStep * Double(messages[i].tries), 300) + jitter()
             messages[i].nextTry = now.addingTimeInterval(wait)
         }

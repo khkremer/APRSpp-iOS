@@ -77,15 +77,34 @@ struct LinkStatusBar: View {
     @Environment(Engine.self) private var engine
 
     var body: some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text("APRS-IS: " + engine.isState.label).lineLimit(1)
-            Spacer()
-            Text("\(engine.stations.count) stations").monospacedDigit()
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 8, height: 8)
+                Text("APRS-IS: " + engine.isState.label).lineLimit(1)
+                Spacer()
+                Text("\(engine.stations.count) stations").monospacedDigit()
+            }
+            if engine.config.radioOn {
+                HStack(spacing: 6) {
+                    Circle().fill(radioColor).frame(width: 8, height: 8)
+                    Text("Radio: " + engine.radioState.label).lineLimit(1)
+                    Spacer()
+                    if let pct = engine.radioInfo?.batteryPct { Text("🔋 \(pct)%").monospacedDigit() }
+                }
+            }
         }
         .font(.caption)
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(.bar)
+    }
+
+    private var radioColor: Color {
+        switch engine.radioState {
+        case .connected: return .green
+        case .connecting: return .yellow
+        case .off: return .gray
+        default: return .red
+        }
     }
 
     private var color: Color {

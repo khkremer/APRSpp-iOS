@@ -47,9 +47,19 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        RadioScreen()
+                    } label: {
+                        LabeledContent("Radio", value: engine.config.radioOn ? engine.radioState.label : "Off")
+                    }
+                } header: { Text("Radio") } footer: {
+                    Text("A Bluetooth LE radio or TNC puts the app on the air (RF).")
+                }
+
+                Section {
                     Toggle("Allow sending", isOn: $engine.config.transmit)
                 } header: { Text("Sending") } footer: {
-                    Text("Messages, acks and position beacons go out on APRS-IS once the server has verified your callsign's passcode.")
+                    Text("Messages, acks and position beacons go out on the radio, and on APRS-IS once the server has verified your callsign's passcode.")
                 }
 
                 Section {

@@ -1,0 +1,216 @@
+import APRSCore
+import CoreBluetooth
+import Foundation
+
+/// Bluetooth LE to a radio or TNC (APRS++'s BleTransport): scanning for devices, and one connection at a time.
+/// KISS uses the Mobilinkd/RadioMail BLE KISS service (also KissTNC, APRSdroid's BLE builds, aprs.fi);
+/// the radio's own protocol uses BTECH's control service, one message per write or notification.
+/// Bluetooth Classic (SPP), which Android also offers, isn't available to iOS apps.
+@MainActor @Observable
+final class Bluetooth: NSObject {
+    struct Found: Identifiable, Equatable {
+        let id: UUID
+        var name: String
+        var rssi: Int
+        /// Advertises the BLE KISS service.
+        var kiss: Bool
+    }
+
+    static let kissService = CBUUID(string: "00000001-ba2a-46c9-ae49-01b0961f68bb")
+    static let kissWrite = CBUUID(string: "00000002-ba2a-46c9-ae49-01b0961f68bb")
+    static let kissNotify = CBUUID(string: "00000003-ba2a-46c9-ae49-01b0961f68bb")
+    static let benshiService = CBUUID(string: "00001100-d102-11e1-9b23-00025b00a5a5")
+    static let benshiWrite = CBUUID(string: "00001101-d102-11e1-9b23-00025b00a5a5")
+    static let benshiNotify = CBUUID(string: "00001102-d102-11e1-9b23-00025b00a5a5")
+
+    private(set) var state: CBManagerState = .unknown
+    private(set) var found: [UUID: Found] = [:]
+    private(set) var scanning = false
+
+    var onStateChange: (() -> Void)?
+    /// The connection is ready: notifications are on.
+    var onReady: (() -> Void)?
+    var onData: (([UInt8]) -> Void)?
+    /// The connection ended or couldn't be made; the text says why.
+    var onClosed: ((String) -> Void)?
+
+    /// Made on first use, so the Bluetooth permission question only comes when a radio is wanted.
+    private var central: CBCentralManager?
+    private var peripheral: CBPeripheral?
+    private var writeChar: CBCharacteristic?
+    private var mode = RadioLink.Mode.kiss
+    private var connectTimeout: Task<Void, Never>?
+    private var ready = false
+
+    /// Starts Bluetooth (asking permission the first time); [onStateChange] follows when it's ready.
+    func activate() {
+        if central == nil { central = CBCentralManager(delegate: self, queue: nil) }
+    }
+
+    var connectedName: String? { ready ? peripheral?.name : nil }
+
+    // MARK: - Scanning
+
+    func startScan() {
+        activate()
+        found = [:]
+        scanning = true
+        if state == .poweredOn { central?.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]) }
+    }
+
+    func stopScan() {
+        scanning = false
+        if state == .poweredOn { central?.stopScan() }
+    }
+
+    // MARK: - Connection
+
+    /// Connects to a device seen before. False if iOS doesn't know it (choose it again).
+    func connect(id: UUID, mode: RadioLink.Mode) -> Bool {
+        disconnect()
+        guard state == .poweredOn, let central, let p = central.retrievePeripherals(withIdentifiers: [id]).first else { return false }
+        self.mode = mode
+        peripheral = p
+        p.delegate = self
+        central.connect(p)
+        // Long enough to answer iOS's pairing question on the first connection to a radio.
+        connectTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(45))
+            guard !Task.isCancelled, let self, !self.ready, self.peripheral === p else { return }
+            self.fail("no answer from the radio (is it on and in range?)")
+        }
+        return true
+    }
+
+    /// Ends the connection without reporting it.
+    func disconnect() {
+        connectTimeout?.cancel()
+        ready = false
+        writeChar = nil
+        if let p = peripheral { central?.cancelPeripheralConnection(p) }
+        peripheral = nil
+    }
+
+    /// Writes to the radio. KISS bytes are split to fit; a radio-protocol message goes as one write.
+    func write(_ bytes: [UInt8]) {
+        guard ready, let p = peripheral, let c = writeChar else { return }
+        let type: CBCharacteristicWriteType = c.properties.contains(.write) ? .withResponse : .withoutResponse
+        let max = Swift.max(20, p.maximumWriteValueLength(for: type))
+        if mode == .benshi {
+            p.writeValue(Data(bytes), for: c, type: type)
+        } else {
+            var i = 0
+            while i < bytes.count {
+                p.writeValue(Data(bytes[i..<Swift.min(i + max, bytes.count)]), for: c, type: type)
+                i += max
+            }
+        }
+    }
+
+    private func fail(_ why: String) {
+        let had = peripheral != nil
+        disconnect()
+        if had { onClosed?(why) }
+    }
+
+    private var serviceIDs: (CBUUID, CBUUID, CBUUID) {
+        mode == .benshi ? (Self.benshiService, Self.benshiWrite, Self.benshiNotify) : (Self.kissService, Self.kissWrite, Self.kissNotify)
+    }
+}
+
+extension Bluetooth: CBCentralManagerDelegate {
+    nonisolated func centralManagerDidUpdateState(_ c: CBCentralManager) {
+        MainActor.assumeIsolated {
+            state = c.state
+            if state == .poweredOn && scanning { startScan() }
+            onStateChange?()
+        }
+    }
+
+    nonisolated func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
+        let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? p.name
+        let services = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
+        let id = p.identifier
+        let r = rssi.intValue
+        MainActor.assumeIsolated {
+            // Unnamed devices are mostly phones, watches and headphones: leave them out.
+            guard let name, !name.isEmpty, r < 0 else { return }
+            let kiss = services.contains(Self.kissService) || (found[id]?.kiss ?? false)
+            found[id] = Found(id: id, name: name, rssi: r, kiss: kiss)
+        }
+    }
+
+    nonisolated func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) {
+        MainActor.assumeIsolated {
+            guard p === peripheral else { return }
+            p.discoverServices([serviceIDs.0])
+        }
+    }
+
+    nonisolated func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
+        MainActor.assumeIsolated {
+            guard p === peripheral else { return }
+            fail("couldn't connect: \(error?.localizedDescription ?? "unknown error")")
+        }
+    }
+
+    nonisolated func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
+        MainActor.assumeIsolated {
+            guard p === peripheral else { return }
+            fail(error.map { "disconnected: \($0.localizedDescription)" } ?? "disconnected")
+        }
+    }
+}
+
+extension Bluetooth: CBPeripheralDelegate {
+    nonisolated func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
+        MainActor.assumeIsolated {
+            guard p === peripheral else { return }
+            let (svc, tx, rx) = serviceIDs
+            guard let s = p.services?.first(where: { $0.uuid == svc }) else {
+                let kind = mode == .benshi ? "radio-protocol" : "KISS"
+                let other = mode == .benshi ? "KISS" : "radio protocol"
+                fail("the device has no \(kind) Bluetooth service; try \(other)")
+                return
+            }
+            p.discoverCharacteristics([tx, rx], for: s)
+        }
+    }
+
+    nonisolated func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor s: CBService, error: Error?) {
+        MainActor.assumeIsolated {
+            guard p === peripheral else { return }
+            let (_, tx, rx) = serviceIDs
+            guard let w = s.characteristics?.first(where: { $0.uuid == tx }),
+                  let n = s.characteristics?.first(where: { $0.uuid == rx }) else {
+                fail("the Bluetooth service is missing its read or write part")
+                return
+            }
+            writeChar = w
+            // The radio's control service is encrypted: iOS asks to pair the first time.
+            p.setNotifyValue(true, for: n)
+        }
+    }
+
+    nonisolated func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor c: CBCharacteristic, error: Error?) {
+        MainActor.assumeIsolated {
+            guard p === peripheral else { return }
+            if let error {
+                fail("the radio refused notifications (\(error.localizedDescription)); pairing may have been declined")
+                return
+            }
+            connectTimeout?.cancel()
+            ready = true
+            onReady?()
+        }
+    }
+
+    nonisolated func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
+        guard let v = c.value else { return }
+        let bytes = [UInt8](v)
+        MainActor.assumeIsolated {
+            guard p === peripheral, ready else { return }
+            onData?(bytes)
+        }
+    }
+}

@@ -24,6 +24,20 @@ struct Config: Codable, Equatable {
     /// Answer "?APRSP" position queries with a beacon.
     var answerQueries = true
 
+    /// Connect to the chosen Bluetooth radio or TNC.
+    var radioOn = false
+    /// The device's CoreBluetooth identifier, and its name for display.
+    var radioId = ""
+    var radioName = ""
+    /// KISS, or the radio's own protocol (BTECH/Radioddity with KISS TNC off).
+    var radioProtocol = RadioLink.Mode.kiss
+    /// Memory the radio should send APRS on: -1 leave the radio's setting alone, -2 the current channel, else a channel id.
+    var radioDataChannel = -1
+    /// Digipeater path for packets we send on the radio.
+    var path = "WIDE1-1,WIDE2-1"
+    /// Where our packets go: "all" (radio and APRS-IS), "rf", "is", or "rf_first" (APRS-IS only without a radio).
+    var routing = "all"
+
     init() {}
 
     init(from decoder: Decoder) throws {
@@ -43,6 +57,13 @@ struct Config: Codable, Equatable {
         beaconMinutes = v(.beaconMinutes, d.beaconMinutes)
         smartPreset = v(.smartPreset, d.smartPreset)
         answerQueries = v(.answerQueries, d.answerQueries)
+        radioOn = v(.radioOn, d.radioOn)
+        radioId = v(.radioId, d.radioId)
+        radioName = v(.radioName, d.radioName)
+        radioProtocol = v(.radioProtocol, d.radioProtocol)
+        radioDataChannel = v(.radioDataChannel, d.radioDataChannel)
+        path = v(.path, d.path)
+        routing = v(.routing, d.routing)
     }
 
     private static let key = "config"
@@ -56,6 +77,14 @@ struct Config: Codable, Equatable {
     func save() {
         if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
+
+    /// Settings that need a new radio connection when they change.
+    func sameRadio(as o: Config) -> Bool {
+        radioOn == o.radioOn && radioId == o.radioId && radioProtocol == o.radioProtocol
+    }
+
+    /// The path as a list ("WIDE1-1,WIDE2-1" → two entries).
+    var pathList: [String] { path.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.filter { !$0.isEmpty } }
 
     /// Settings that need a new APRS-IS connection when they change.
     func sameLink(as o: Config) -> Bool {
