@@ -30,8 +30,8 @@ struct RadioScreen: View {
                     LabeledContent("Device", value: engine.config.radioName.isEmpty ? "Choose…" : engine.config.radioName)
                 }
                 Picker("Connection", selection: $engine.config.radioProtocol) {
-                    Text("KISS").tag(RadioLink.Mode.kiss)
-                    Text("Radio protocol").tag(RadioLink.Mode.benshi)
+                    Text("KISS (TNC or KISS TNC on)").tag(RadioLink.Mode.kiss)
+                    Text("Radio protocol (KISS TNC off)").tag(RadioLink.Mode.benshi)
                 }
                 LabeledContent("Status", value: engine.radioState.label)
             } footer: {
@@ -74,6 +74,8 @@ struct RadioScreen: View {
         .onDisappear { if path != engine.config.path { engine.config.path = path } }
     }
 
+    private func warn(_ t: String) -> some View { Text("⚠️ " + t).font(.caption).foregroundStyle(.red) }
+
     @ViewBuilder private var modemSettings: some View {
         @Bindable var engine = engine
         Section {
@@ -113,6 +115,13 @@ struct RadioScreen: View {
         Section("This radio") {
             if let dev = info?.dev { LabeledContent("Firmware", value: "\(dev.softVer)") }
             if let pct = info?.batteryPct { LabeledContent("Battery", value: "\(pct)%") }
+            if let st = info?.settings {
+                Text("Squelch \(st.squelch) · KISS TX delay \(st.kissTxDelay * 10) ms · mic gain \(st.micGain)/7").font(.caption)
+                if st.kissTxDelay < 15 { warn("KISS TX delay is \(st.kissTxDelay * 10) ms: digipeaters may miss the start of packets. About 300 ms is safer (radio menu › KISS TNC).") }
+                if st.noiseSuppression { warn("Noise suppression is on: it can distort packet tones so digipeaters can't decode them. Try it off.") }
+                if st.squelch == 0 { warn("Squelch is 0 (open): the radio may never find the channel clear to send.") }
+            }
+            if let b = info?.bss, !b.aprsFormat { warn("The radio's own beacons use BTECH's BSS format, not APRS.") }
             if let s = info?.settings {
                 Toggle("Radio's GPS", isOn: Binding(get: { s.gpsOn }, set: { on in
                     gpsBusy = true
@@ -135,7 +144,13 @@ struct RadioScreen: View {
                         Text((ch.isAprs ? "📡 " : "") + ch.label).tag(ch.id)
                     }
                 }
-                if let ch = info?.aprsChannel { LabeledContent("APRS goes out on", value: ch.label) }
+                if let ch = info?.aprsChannel {
+                    LabeledContent("APRS goes out on", value: ch.label)
+                    Text("\(ch.wide ? "Wide" : "Narrow") · \(ch.powerLabel) power · TX " + String(format: "%.4f MHz", Double(ch.txHz) / 1e6)).font(.caption)
+                    if !ch.isAprs { warn("Not an APRS frequency: beacons and messages would go out here.") }
+                    if ch.txDisabled { warn("This channel has transmit turned off.") }
+                    if !ch.wide { warn("Narrow halves packet audio; APRS expects wide (25 kHz).") }
+                }
             }
         }
     }

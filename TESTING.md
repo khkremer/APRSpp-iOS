@@ -140,3 +140,4 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Add the APRS++ widget (small and medium): radio/internet dots, last message, unread count, friends on the air (medium)
 - [ ] Tapping the message opens that conversation; "Emergency…" opens the app's confirmation (never starts by itself)
 - [ ] Widget updates within a few seconds of a new message or the radio connecting
+- [ ] Radio screen warnings (GA-5WB): TX delay, noise suppression, squelch 0, narrow or non-APRS channel, BSS beacon format — each shows when it applies
