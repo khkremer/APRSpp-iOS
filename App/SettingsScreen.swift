@@ -3,9 +3,12 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @Environment(Engine.self) private var engine
-    /// Edited here and applied with Save, so typing a callsign doesn't reconnect on every letter.
+    /// Edited here and applied when editing ends (Return, another field, or leaving the screen),
+    /// so typing a callsign doesn't reconnect on every letter.
     @State private var callsign = ""
     @State private var server = ""
+    @FocusState private var focus: Field?
+    private enum Field { case callsign, server }
 
     var body: some View {
         @Bindable var engine = engine
@@ -15,6 +18,9 @@ struct SettingsScreen: View {
                     TextField("Callsign with SSID, e.g. K5KHK-7", text: $callsign)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
+                        .focused($focus, equals: .callsign)
+                        .submitLabel(.done)
+                        .onSubmit(apply)
                     if !callsign.isEmpty && !Aprs.isValidCall(callsign) {
                         Text("Not a valid callsign (3–6 letters and digits, SSID 0–15).").font(.caption).foregroundStyle(.red)
                     }
@@ -28,6 +34,9 @@ struct SettingsScreen: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
+                        .focused($focus, equals: .server)
+                        .submitLabel(.done)
+                        .onSubmit(apply)
                     Picker("Range", selection: $engine.config.rangeKm) {
                         ForEach([25, 50, 100, 200, 500], id: \.self) { Text("\($0) km") }
                     }
@@ -79,16 +88,6 @@ struct SettingsScreen: View {
                     Text(engine.beaconPlan + ". For now beacons only go out while the app is open.")
                 }
 
-                if callsign.uppercased() != engine.config.callsign || server != engine.config.server {
-                    Section {
-                        Button("Save") {
-                            engine.config.callsign = callsign.uppercased().trimmingCharacters(in: .whitespaces)
-                            engine.config.server = server.trimmingCharacters(in: .whitespaces)
-                        }
-                        .disabled(!callsign.isEmpty && !Aprs.isValidCall(callsign))
-                    }
-                }
-
                 Section("Log") {
                     if engine.log.isEmpty { Text("Nothing yet").foregroundStyle(.secondary) }
                     ForEach(Array(engine.log.prefix(50).enumerated()), id: \.offset) { _, line in
@@ -107,7 +106,21 @@ struct SettingsScreen: View {
                 callsign = engine.config.callsign
                 server = engine.config.server
             }
+            .onChange(of: focus) { _, _ in apply() }
+            .onDisappear(perform: apply)
         }
+    }
+}
+
+extension SettingsScreen {
+    /// Stores the callsign and server as typed (callsign in capitals). An invalid callsign is kept too, so it
+    /// isn't lost; it just logs in receive-only and can't send until it's fixed.
+    private func apply() {
+        let c = callsign.ktTrimmed.uppercased()
+        let s = server.ktTrimmed
+        if c != callsign { callsign = c }
+        if c != engine.config.callsign { engine.config.callsign = c }
+        if s != engine.config.server { engine.config.server = s }
     }
 }
 
