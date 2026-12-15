@@ -95,3 +95,14 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Settings → Friends → Tactical names → Share: TACTICAL message goes out; another APRS++ offers to use them
 - [ ] Emergency (Settings): confirmation, red banner on the map, Mic-E EMERGENCY beacons each minute (check aprs.fi); tap the banner to end → a normal beacon
 - [ ] Another station's emergency beacon: "🚨 Emergency" notification (at most every 10 minutes per station)
+
+## Stations, history, map
+- [ ] Stations tab: search, Newest/Nearest, Radio/Weather filters; friends ⭐ at the top
+- [ ] Station page tabs: Overview (route "Via …", grid, distance, status), Track, Weather charts, Telemetry, Packets
+- [ ] Station page: Show on map (switches to Map and zooms to the track), Navigate, QRZ, aprs.fi links
+- [ ] Weather station: wind/temperature/pressure charts fill in over a few hours
+- [ ] A telemetry station (with PARM/UNIT/EQNS): named, scaled values
+- [ ] Map chips: Trails (blue lines for moving stations), Heard direct (green lines to RF stations heard direct), Radio only
+- [ ] Tapping a station draws its route (orange dashes): through the digipeaters to you, or to its iGate
+- [ ] Quit and relaunch: stations, tracks and the packet list are still there
+- [ ] Settings → History: keep-days stepper; Clear stations and packets / everything

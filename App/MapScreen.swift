@@ -1,5 +1,6 @@
 import APRSCore
 import MapKit
+import CoreLocation
 import SwiftUI
 
 struct MapScreen: View {
@@ -8,6 +9,9 @@ struct MapScreen: View {
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selected: Station?
     @State private var beaconMessage: String?
+    @AppStorage("mapTrails") private var trails = true
+    @AppStorage("mapDirect") private var direct = false
+    @AppStorage("mapRfOnly") private var rfOnly = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,8 +24,23 @@ struct MapScreen: View {
             }
             Map(position: $camera) {
                 UserAnnotation()
-                ForEach(Array(engine.stations.values)) { s in
-                    Annotation(s.id, coordinate: s.coordinate, anchor: .center) {
+                if trails {
+                    ForEach(Array(engine.tracks.filter { $0.value.count > 1 && shown($0.key) }), id: \.key) { _, pts in
+                        MapPolyline(coordinates: pts.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) })
+                            .stroke(.blue.opacity(0.6), lineWidth: 3)
+                    }
+                }
+                if direct, let me = engine.location.last {
+                    // Stations heard directly on the radio (no digipeater).
+                    ForEach(visible.filter { $0.via == "RF" && Path.route($0.path).direct }) { s in
+                        MapPolyline(coordinates: [me.coordinate, s.coordinate]).stroke(.green.opacity(0.7), lineWidth: 2)
+                    }
+                }
+                if let sel = selected, let route = route(for: sel) {
+                    MapPolyline(coordinates: route).stroke(.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [10, 6]))
+                }
+                ForEach(visible) { s in
+                    Annotation(engine.show(s.id), coordinate: s.coordinate, anchor: .center) {
                         Button { selected = s } label: {
                             Text(s.emoji).font(.title2)
                                 .shadow(color: .white, radius: 2)
@@ -35,6 +54,14 @@ struct MapScreen: View {
                 MapCompass()
                 MapScaleView()
             }
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 6) {
+                    chip("Trails", $trails)
+                    chip("Heard direct", $direct)
+                    chip("Radio only", $rfOnly)
+                }
+                .padding(8)
+            }
             .overlay(alignment: .bottomLeading) {
                 Button {
                     beaconMessage = engine.beaconNow() ?? "Position sent."
@@ -46,11 +73,19 @@ struct MapScreen: View {
             }
         }
         .sheet(item: $selected) { s in
-            StationSheet(station: engine.stations[s.id] ?? s) { peer in
+            StationScreen(call: s.id) { peer in
                 selected = nil
                 openMessages(peer)
             }
             .presentationDetents([.medium, .large])
+        }
+        .onChange(of: engine.mapFocus) { _, call in
+            guard let call, let s = engine.stations[call] else { return }
+            engine.mapFocus = nil
+            let pts = (engine.tracks[call] ?? []).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } + [s.coordinate]
+            let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
+            let span = MKCoordinateSpan(latitudeDelta: max(0.02, (lats.max()! - lats.min()!) * 1.4), longitudeDelta: max(0.02, (lons.max()! - lons.min()!) * 1.4))
+            camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2, longitude: (lons.max()! + lons.min()!) / 2), span: span))
         }
         .alert(beaconMessage ?? "", isPresented: Binding(get: { beaconMessage != nil }, set: { if !$0 { beaconMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -63,53 +98,25 @@ struct MapScreen: View {
     }
 }
 
-struct StationSheet: View {
-    @Environment(Engine.self) private var engine
-    let station: Station
-    var message: (String) -> Void
-    @State private var tactical = ""
-    @State private var asked = false
+extension MapScreen {
+    private var visible: [Station] { engine.stations.values.filter { !rfOnly || $0.via == "RF" } }
+    private func shown(_ call: String) -> Bool { !rfOnly || engine.stations[call]?.via == "RF" }
 
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    if !station.comment.isEmpty { Text(station.comment) }
-                    LabeledContent("Position", value: String(format: "%.5f, %.5f", station.lat, station.lon))
-                    if let c = station.courseDeg, let s = station.speedKnots, s > 0 {
-                        LabeledContent("Moving", value: "\(Int((Double(s) * 1.15078).rounded())) mph, heading \(c)°")
-                    }
-                    LabeledContent("Heard", value: station.lastHeard.formatted(.relative(presentation: .named)))
-                    LabeledContent("Via", value: station.via)
-                    if !station.path.isEmpty { LabeledContent("Path", value: station.path) }
-                }
-                if !station.isObject && Aprs.isValidCall(station.id) {
-                    let call = station.id.uppercased()
-                    let friend = engine.friendFor(call)
-                    Section {
-                        Button("Send a message", systemImage: "bubble.left") { message(call) }
-                        Button(asked ? "Asked: its position comes back as a beacon" : "Ask for its position now", systemImage: "location.magnifyingglass") {
-                            engine.askPosition(call); asked = true
-                        }
-                        .disabled(asked || !engine.canSend)
-                        Toggle(isOn: Binding(get: { friend != nil }, set: { engine.setFriend(call, $0) })) {
-                            Label(friend.map { "Friend (\($0.call))" } ?? "Friend", systemImage: "star")
-                        }
-                        if let f = friend {
-                            Picker("Alert when within", selection: Binding(get: { engine.config.proximity[f.call] }, set: { engine.setProximity(f.call, miles: $0) })) {
-                                Text("Off").tag(Int?.none)
-                                ForEach([1, 2, 5, 10, 25], id: \.self) { Text("\($0) mi").tag(Int?.some($0)) }
-                            }
-                        }
-                        TextField("Tactical name (e.g. Shelter 3)", text: $tactical)
-                            .onSubmit { engine.setTactical(call, tactical) }
-                    }
-                }
-            }
-            .onAppear { tactical = engine.config.tactical[station.id.uppercased()] ?? "" }
-            .onDisappear { if !station.isObject { engine.setTactical(station.id, tactical) } }
-            .navigationTitle("\(station.emoji)  \(engine.show(station.id))")
-            .navigationBarTitleDisplayMode(.inline)
+    /// The way a packet came: the station, the digipeaters we know positions for, then us (RF) or its iGate.
+    private func route(for s: Station) -> [CLLocationCoordinate2D]? {
+        let r = Path.route(s.path)
+        var pts = [s.coordinate]
+        for h in r.hops { if let d = engine.stations[h] { pts.append(d.coordinate) } }
+        if s.via == "RF", let me = engine.location.last { pts.append(me.coordinate) }
+        else if let g = r.igate, let gs = engine.stations[g] { pts.append(gs.coordinate) }
+        return pts.count > 1 ? pts : nil
+    }
+
+    private func chip(_ label: String, _ on: Binding<Bool>) -> some View {
+        Button { on.wrappedValue.toggle() } label: {
+            Text(label).font(.caption.bold()).padding(.horizontal, 10).padding(.vertical, 5)
+                .background(on.wrappedValue ? Color.accentColor : Color(.systemBackground).opacity(0.85), in: Capsule())
+                .foregroundStyle(on.wrappedValue ? .white : .primary)
         }
     }
 }

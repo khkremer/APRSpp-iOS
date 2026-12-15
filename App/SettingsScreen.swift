@@ -8,6 +8,7 @@ struct SettingsScreen: View {
     @State private var callsign = ""
     @State private var server = ""
     @State private var confirmEmergency = false
+    @State private var clearAsk = false
     @FocusState private var focus: Field?
     private enum Field { case callsign, server }
 
@@ -138,6 +139,17 @@ struct SettingsScreen: View {
                          ? "APRS-IS, beacons and message retries carry on with the app closed, using location updates (the blue pill in the status bar). Costs some battery. Swiping the app away stops it."
                          : "The app pauses when you leave it. A connected radio still wakes it for incoming packets and messages; APRS-IS and timed beacons wait until you come back.")
                 }
+
+                Section {
+                    Stepper("Keep history for \(engine.config.keepDays) day\(engine.config.keepDays == 1 ? "" : "s")", value: $engine.config.keepDays, in: 1...30)
+                    Button("Clear stations and packets", role: .destructive) { clearAsk = true }
+                } header: { Text("History") } footer: {
+                    Text("Stations, weather, telemetry and the packet log are kept this long; tracks for a day at most.")
+                }
+                .confirmationDialog("Clear history?", isPresented: $clearAsk, titleVisibility: .visible) {
+                    Button("Clear stations and packets", role: .destructive) { engine.clearHistory(messages: false) }
+                    Button("Clear everything, messages too", role: .destructive) { engine.clearHistory(messages: true) }
+                } message: { Text("Messages still being sent are kept.") }
 
                 Section("Log") {
                     if engine.log.isEmpty { Text("Nothing yet").foregroundStyle(.secondary) }

@@ -4,7 +4,7 @@ import Foundation
 import UserNotifications
 
 /// A station (or object) last heard, as the map shows it.
-struct Station: Identifiable, Equatable {
+struct Station: Identifiable, Equatable, Codable {
     /// The object's name, or the sender's callsign.
     let id: String
     var lat: Double
@@ -22,6 +22,42 @@ struct Station: Identifiable, Equatable {
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
     var emoji: String { Symbols.emoji(table: symbolTable, symbol: symbol) }
+    var isWeather: Bool { symbol == "_" }
+    var location: CLLocation { CLLocation(latitude: lat, longitude: lon) }
+
+    init(id: String, lat: Double, lon: Double, symbolTable: Character, symbol: Character, comment: String, courseDeg: Int?,
+         speedKnots: Int?, lastHeard: Date, via: String, path: String, isObject: Bool = false) {
+        self.id = id; self.lat = lat; self.lon = lon; self.symbolTable = symbolTable; self.symbol = symbol; self.comment = comment
+        self.courseDeg = courseDeg; self.speedKnots = speedKnots; self.lastHeard = lastHeard; self.via = via; self.path = path
+        self.isObject = isObject
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, lat, lon, symbolTable, symbol, comment, courseDeg, speedKnots, lastHeard, via, path, isObject }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        lat = try c.decode(Double.self, forKey: .lat)
+        lon = try c.decode(Double.self, forKey: .lon)
+        symbolTable = (try c.decode(String.self, forKey: .symbolTable)).first ?? "/"
+        symbol = (try c.decode(String.self, forKey: .symbol)).first ?? "/"
+        comment = try c.decode(String.self, forKey: .comment)
+        courseDeg = try c.decodeIfPresent(Int.self, forKey: .courseDeg)
+        speedKnots = try c.decodeIfPresent(Int.self, forKey: .speedKnots)
+        lastHeard = try c.decode(Date.self, forKey: .lastHeard)
+        via = try c.decode(String.self, forKey: .via)
+        path = try c.decode(String.self, forKey: .path)
+        isObject = try c.decodeIfPresent(Bool.self, forKey: .isObject) ?? false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id); try c.encode(lat, forKey: .lat); try c.encode(lon, forKey: .lon)
+        try c.encode(String(symbolTable), forKey: .symbolTable); try c.encode(String(symbol), forKey: .symbol)
+        try c.encode(comment, forKey: .comment); try c.encodeIfPresent(courseDeg, forKey: .courseDeg)
+        try c.encodeIfPresent(speedKnots, forKey: .speedKnots); try c.encode(lastHeard, forKey: .lastHeard)
+        try c.encode(via, forKey: .via); try c.encode(path, forKey: .path); try c.encode(isObject, forKey: .isObject)
+    }
 }
 
 /// One packet received or sent, for the packet list.
@@ -74,6 +110,16 @@ final class Engine {
     private(set) var isState: LinkState = .off
     private(set) var packets: [PacketEntry] = []
     private(set) var stations: [String: Station] = [:]
+    /// Status texts (">…") by station.
+    private(set) var statuses: [String: String] = [:]
+    /// Positions over the last day, weather and telemetry reports, telemetry descriptions.
+    private(set) var tracks: [String: [TrackPoint]] = [:]
+    private(set) var weather: [String: [WeatherRow]] = [:]
+    private(set) var telemetry: [String: [TelemetryRow]] = [:]
+    private(set) var telemetryMeta: [String: TelemetryMeta] = [:]
+    private var historyDirty = false
+    /// A station to show on the map (from a station page or the Stations list).
+    var mapFocus: String?
     /// Connection events, newest first.
     private(set) var log: [String] = []
 
@@ -123,7 +169,7 @@ final class Engine {
     private var ticker: Task<Void, Never>?
     private var started = false
 
-    static let maxPackets = 1000
+    static let maxPackets = 3000
     static let software = "APRSpp-iOS"
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
@@ -136,6 +182,7 @@ final class Engine {
     func start() {
         guard !started else { return }
         started = true
+        loadHistory()
         location.setFast(config.beaconMode == "smart" || config.emergency)
         location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
@@ -158,6 +205,7 @@ final class Engine {
                 guard let self else { return }
                 n += 1
                 self.pump()
+                if n % 60 == 0 { self.saveHistory() }
                 if n % 15 == 0 { self.checkTimedBeacon() }
                 // The server sends a comment line every 20 s or so; silence for much longer means the link is
                 // dead (the app was suspended, or the network changed under it).
@@ -486,6 +534,77 @@ final class Engine {
         book.send(to: peer, text: text, maxLength: maxLength(peer), now: Date())
         book.save()
         pump()
+    }
+
+    // MARK: - History
+
+    /// A station heard on RF within the last half hour stays "RF" even if the internet also reports it.
+    private func mergeVia(_ old: Station?, _ via: String, _ now: Date) -> String {
+        if via != "RF", let o = old, o.via == "RF", now.timeIntervalSince(o.lastHeard) < 1800 { return "RF" }
+        return via
+    }
+
+    /// Weather reports and telemetry, kept for the station page.
+    private func recordExtras(_ pkt: AprsPacket) {
+        let now = Date()
+        let src = pkt.source.uppercased()
+        let info = pkt.frame.infoText
+        var wx: WeatherReport?
+        var call = src
+        if case .position(let p) = pkt.data, p.symbol == "_", var w = Weather.parse(p.comment) {
+            // The position parser has already taken "DDD/SSS" as course/speed: for a weather station it's the wind.
+            if w.windDir == nil && w.windMph == nil { w.windDir = p.courseDeg; w.windMph = p.speedKnots }
+            wx = w
+            call = p.objectName ?? src
+        } else if info.hasPrefix("_") && info.count > 9 {
+            wx = Weather.parse(String(info.dropFirst(9)))
+        }
+        if let wx {
+            let row = WeatherRow(time: now, wx)
+            // The same report often arrives through several paths: skip identical copies within two minutes.
+            if let last = weather[call]?.last, now.timeIntervalSince(last.time) < 120, last.same(as: row) {} else {
+                weather[call, default: []].append(row); historyDirty = true
+            }
+        }
+        if let t = Telemetry.parse(info) {
+            telemetry[src, default: []].append(TelemetryRow(time: now, seq: t.seq, values: t.values, bits: t.bits)); historyDirty = true
+        }
+        // PARM/UNIT/EQNS: a station describes its own telemetry in messages to itself.
+        if case .message(let m) = pkt.data, m.addressee.uppercased() == src,
+           let n = Telemetry.applyMeta((telemetryMeta[src] ?? TelemetryMeta()).core, m.text.ktTrimmed) {
+            telemetryMeta[src] = TelemetryMeta(names: n.names, units: n.units, eqns: n.eqns); historyDirty = true
+        }
+    }
+
+    private func loadHistory() {
+        var h = History.load()
+        h.trim(keepDays: config.keepDays, now: Date())
+        stations = h.stations; statuses = h.statuses; tracks = h.tracks; weather = h.weather
+        telemetry = h.telemetry; telemetryMeta = h.meta
+        packets = h.packets.reversed().compactMap { p in
+            guard let f = Ax25Frame.fromTnc2(p.line) else { return nil }
+            return PacketEntry(time: p.time, via: p.via, packet: Aprs.parse(f), line: p.line)
+        }.reversed()
+    }
+
+    /// Trims and saves what's been heard (every minute when something changed, and when the app goes to the background).
+    func saveHistory(force: Bool = false) {
+        guard historyDirty || force else { return }
+        historyDirty = false
+        var h = History(stations: stations, statuses: statuses, tracks: tracks, weather: weather, telemetry: telemetry, meta: telemetryMeta,
+                        packets: packets.reversed().map { SavedPacket(time: $0.time, via: $0.via, line: $0.line) })
+        h.trim(keepDays: config.keepDays, now: Date())
+        stations = h.stations; statuses = h.statuses; tracks = h.tracks; weather = h.weather; telemetry = h.telemetry
+        h.save()
+    }
+
+    /// Starts the map and logs afresh; messages too if [messages] (ones still being sent are kept).
+    func clearHistory(messages: Bool) {
+        stations = [:]; statuses = [:]; tracks = [:]; weather = [:]; telemetry = [:]; telemetryMeta = [:]; packets = []
+        emergencyAlerted = [:]
+        if messages { book.clearAll(); book.save(); updateBadge() }
+        saveHistory(force: true)
+        note("History cleared" + (messages ? " (with messages)" : ""))
     }
 
     // MARK: - Friends, tactical names, emergency
@@ -819,6 +938,7 @@ final class Engine {
             return
         }
         heardFrom(src, via: via)
+        recordExtras(pkt)
         switch pkt.data {
         case .position(let p):
             let name = p.objectName ?? pkt.source
@@ -831,12 +951,25 @@ final class Engine {
             // Weather stations' "DDD/SSS" is wind, which the position parser took as course/speed.
             var comment = p.comment
             if p.symbol == "_", let c = p.courseDeg, let s = p.speedKnots { comment = String(format: "%03d/%03d", c, s) + comment }
+            let now = Date()
+            let old = stations[name]
             stations[name] = Station(
                 id: name, lat: p.lat, lon: p.lon, symbolTable: p.symbolTable, symbol: p.symbol,
                 comment: (p.emergency ? "🚨 EMERGENCY · " : "") + Aprs.tidyComment(comment, symbol: p.symbol),
                 courseDeg: p.symbol == "_" ? nil : p.courseDeg, speedKnots: p.symbol == "_" ? nil : p.speedKnots,
-                lastHeard: Date(), via: via, path: pkt.frame.path.joined(separator: ","), isObject: p.objectName != nil
+                lastHeard: now, via: mergeVia(old, via, now), path: pkt.frame.path.joined(separator: ","), isObject: p.objectName != nil
             )
+            // A track point when the station has moved (about 20 m) or every 10 minutes.
+            let last = tracks[name]?.last
+            if last.map({ CLLocation(latitude: $0.lat, longitude: $0.lon).distance(from: CLLocation(latitude: p.lat, longitude: p.lon)) > 20
+                          || now.timeIntervalSince($0.time) > 600 }) ?? true {
+                tracks[name, default: []].append(TrackPoint(lat: p.lat, lon: p.lon, time: now))
+            }
+            historyDirty = true
+        case .status(let text):
+            statuses[src] = text
+            if var s = stations[src] { s.lastHeard = Date(); s.via = mergeVia(s, via, Date()); stations[src] = s }
+            historyDirty = true
         case .message(let m):
             guard !config.blocked.contains(src) else { break }
             let to = m.addressee.uppercased()
@@ -896,6 +1029,7 @@ final class Engine {
     }
 
     private func addPacket(_ e: PacketEntry) {
+        historyDirty = true
         packets.insert(e, at: 0)
         if packets.count > Self.maxPackets { packets.removeLast(packets.count - Self.maxPackets) }
     }

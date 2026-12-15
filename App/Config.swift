@@ -34,6 +34,9 @@ struct Config: Codable, Equatable {
     var muted: [String] = []
     var blocked: [String] = []
 
+    /// Days to keep stations, weather, telemetry and the packet log (tracks: a day at most).
+    var keepDays = 7
+
     /// Emergency: Mic-E emergency beacons every minute.
     var emergency = false
     /// Messages that failed go again when their station is heard (to friends they always wait).
@@ -93,6 +96,7 @@ struct Config: Codable, Equatable {
         longMessages = v(.longMessages, d.longMessages)
         qrxAutoPull = v(.qrxAutoPull, d.qrxAutoPull)
         emergency = v(.emergency, d.emergency)
+        keepDays = v(.keepDays, d.keepDays)
         retryWhenHeard = v(.retryWhenHeard, d.retryWhenHeard)
         friendAlerts = v(.friendAlerts, d.friendAlerts)
         friendGapMin = v(.friendGapMin, d.friendGapMin)

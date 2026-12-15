@@ -12,6 +12,7 @@ struct APRSppApp: App {
                 .environment(appDelegate.engine)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { appDelegate.engine.becameActive() }
+                    if phase == .background { appDelegate.engine.saveHistory(force: true) }
                 }
         }
     }
@@ -40,7 +41,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
 struct ContentView: View {
     @Environment(Engine.self) private var engine
-    enum Tab { case map, messages, packets, settings }
+    enum Tab { case map, messages, stations, packets, settings }
     @State private var tab = Tab.map
     @State private var messagePath: [String] = []
 
@@ -51,6 +52,8 @@ struct ContentView: View {
             MessagesScreen(path: $messagePath)
                 .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right") }.tag(Tab.messages)
                 .badge(engine.book.unread())
+            StationsScreen(message: openMessages)
+                .tabItem { Label("Stations", systemImage: "list.bullet") }.tag(Tab.stations)
             PacketsScreen()
                 .tabItem { Label("Packets", systemImage: "list.bullet.rectangle") }.tag(Tab.packets)
             SettingsScreen()
@@ -64,6 +67,7 @@ struct ContentView: View {
                 Text("\(o.from) shared: " + o.names.sorted { $0.key < $1.key }.map { "\($0.value) = \($0.key)" }.joined(separator: ", "))
             }
         }
+        .onChange(of: engine.mapFocus) { _, call in if call != nil { tab = .map } }
         .onChange(of: engine.showPeer) { _, peer in
             guard let peer else { return }
             openMessages(peer)

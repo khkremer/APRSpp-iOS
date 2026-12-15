@@ -366,4 +366,7 @@ public struct MessageBook: Codable, Equatable, Sendable {
     }
 
     public mutating func deleteThread(_ peer: String) { messages.removeAll { $0.peer == peer } }
+
+    /// Deletes every message except ours still being sent.
+    public mutating func clearAll() { messages.removeAll { !$0.pending } }
 }
