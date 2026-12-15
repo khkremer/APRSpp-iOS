@@ -146,3 +146,4 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Download an area in Apple Maps; pick a control area far outside it that you haven't looked at in APRS++
 - [ ] Airplane mode (Bluetooth back on if the radio is in use); in APRS++ zoom to street level in parts of the downloaded area not viewed before, then in the control area
 - [ ] Result: downloaded area sharp and control blank → offline downloads work; both blank → they don't; both sharp → cache, pick a farther control
+- [ ] Home Screen shows the APRS++ icon (teal, signal arcs, "APRS++")
