@@ -1,0 +1,34 @@
+APRS++ for iOS
+An iOS port of APRS++ by Michael N4MAH (https://aprs.linology.tech).
+
+APRS++ for iOS is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. The full text is in LICENSE.
+
+Additional permission under GNU GPL version 3 section 7
+-------------------------------------------------------
+
+Granted by Michael N4MAH, the author of APRS++, by email on 2026-12-15:
+
+  As an additional permission under GNU GPL version 3 section 7, you may
+  distribute this program, or a work based on it, through Apple's App Store
+  (including TestFlight), even though the App Store's terms of service and
+  digital rights management impose restrictions that would otherwise conflict
+  with the GPL, provided the app is offered free of charge with no in-app
+  purchases, subscriptions or advertising. The corresponding source code must
+  remain available under the GPL with this permission.
+
+Michael is adding the same permission to the APRS++ LICENSE notice and to the
+source download on aprs.linology.tech.
+
+His further conditions for using the name "APRS++ for iOS": the app stays free,
+and its About screen links back to https://aprs.linology.tech.
+
+Credits
+-------
+
+The APRS++ code is Michael N4MAH's. The radio protocol implementation was
+written from the descriptions in benlink and HTCommander; Dire Wolf is named
+only as the source of the CM108 PTT method. The Android app's third-party
+libraries (AndroidX, osmdroid, Mapsforge) are not used in this port.

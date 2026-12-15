@@ -1,10 +1,16 @@
-# APRS-iOS
+# APRS++ for iOS
 
 An iOS port of [APRS++](https://aprs.linology.tech/source.html) by Michael N4MAH, an Android APRS app.
-Shown on the phone as APRS++ for now; the name may change.
+Shown on the phone as APRS++.
 
-Licensed under the GNU GPL version 3 or later, like APRS++ (see `LICENSE`).
-For personal use only until the APRS++ author has been asked about App Store distribution.
+Licensed under the GNU GPL version 3 or later, like APRS++ (see `LICENSE`), with an additional
+permission from Michael N4MAH under section 7 to distribute it through the App Store and TestFlight
+(see `NOTICE`). The conditions: the app is free, with no in-app purchases, subscriptions or advertising;
+the source stays available under the GPL with that permission; and the About screen links to
+aprs.linology.tech.
+
+Michael keeps `core/` shared between Android, Ubuntu and iOS: send fixes to the ported core
+(`Sources/APRSCore/`) back to him as changes to upstream `core/`.
 
 ## Layout
 

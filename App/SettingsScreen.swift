@@ -185,9 +185,9 @@ struct SettingsScreen: View {
                 Section {
                     LabeledContent("Version", value: Engine.version)
                     Link("N4MAH on QRZ", destination: URL(string: "https://www.qrz.com/db/N4MAH")!)
-                    Link("APRS++ website (Android)", destination: URL(string: "https://aprs.linology.tech")!)
+                    Link("APRS++ website", destination: URL(string: "https://aprs.linology.tech")!)
                 } header: { Text("About") } footer: {
-                    Text("An iOS port of APRS++, created for the community, free of charge, by Michael N4MAH. Free software under the GNU GPL version 3 or later. Listening needs no licence; transmitting, on the radio or through the internet, needs an amateur radio licence. Map data © Apple and its providers. APRS was created by Bob Bruninga, WB4APR (SK); APRS is a registered trademark of APRS Software and Bob Bruninga.")
+                    Text("APRS++ for iOS is a port of APRS++, created for the community, free of charge, by Michael N4MAH. Free software under the GNU GPL version 3 or later, with the author's permission for App Store distribution. Listening needs no licence; transmitting, on the radio or through the internet, needs an amateur radio licence. Map data © Apple and its providers. APRS was created by Bob Bruninga, WB4APR (SK); APRS is a registered trademark of APRS Software and Bob Bruninga.")
                 }
             }
             .navigationTitle("Settings")
