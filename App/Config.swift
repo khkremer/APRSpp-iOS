@@ -34,6 +34,13 @@ struct Config: Codable, Equatable {
     var muted: [String] = []
     var blocked: [String] = []
 
+    /// QRX: fetch waiting messages when QRX says there are some.
+    var qrxAutoPull = false
+    /// MAIL: add APMAIL to the beacon comment so MAIL delivers stored messages when it hears us.
+    var mailAuto = false
+    /// The user's own message templates, one per line.
+    var templates = ""
+
     /// Keep running (APRS-IS, beacons, message retries) in the background, using location updates.
     var keepRunning = true
 
@@ -72,6 +79,9 @@ struct Config: Codable, Equatable {
         answerQueries = v(.answerQueries, d.answerQueries)
         keepRunning = v(.keepRunning, d.keepRunning)
         longMessages = v(.longMessages, d.longMessages)
+        qrxAutoPull = v(.qrxAutoPull, d.qrxAutoPull)
+        mailAuto = v(.mailAuto, d.mailAuto)
+        templates = v(.templates, d.templates)
         rfGroups = v(.rfGroups, d.rfGroups)
         groups = v(.groups, d.groups)
         muted = v(.muted, d.muted)

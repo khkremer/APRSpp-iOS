@@ -470,11 +470,98 @@ final class Engine {
 
     func sendMessage(to peer: String, text: String) {
         guard !text.ktTrimmed.isEmpty else { return }
+        // Anything to APRSLink may bring its login challenge back, which botReply then answers.
+        if peer == Bots.WINLINK || peer == "WLNK-1" { winlinkLoginAt = Date() }
         // Posting with CQ also subscribes us on ANSRVR for 12 hours.
         if peer.hasPrefix(Room.GROUP) { config.groups[String(peer.dropFirst())] = Date() }
         book.send(to: peer, text: text, maxLength: maxLength(peer), now: Date())
         book.save()
         pump()
+    }
+
+    // MARK: - Services
+
+    private var winlinkLoginAt = Date.distantPast
+    private var winlinkAnsweredAt = Date.distantPast
+    private var winlinkListAfterLogin = false
+    private var otaAskedAt = Date.distantPast
+    private var qrxPulledAt = Date.distantPast
+    /// Text to put in a conversation's compose box when it opens (service examples, net check-ins, templates).
+    var draftFor: [String: String] = [:]
+
+    /// The beacon comment, with APMAIL added when MAIL should deliver to us.
+    private var beaconComment: String {
+        let c = config.comment
+        if config.mailAuto && c.range(of: #"\b(APMAIL|ALLMSG)\b"#, options: .regularExpression) == nil { return (c + " APMAIL").ktTrimmed }
+        return c
+    }
+
+    /// Things a service asks for that the app can answer by itself.
+    private func botReply(from: String, _ text: String) {
+        let now = Date()
+        switch from {
+        case Bots.WINLINK, "WLNK-1":
+            if Bots.winlinkInvalid(text) {
+                let left = Bots.winlinkAttemptsLeft(text)
+                // Never answer again by ourselves: each try costs one of the few attempts.
+                if left == 0 { note("Winlink login failed: no attempts left. Wait a while, then Log in again.") }
+                else if now.timeIntervalSince(winlinkAnsweredAt) < 600 { note("Winlink didn't accept the password answer (\(left.map(String.init) ?? "?") left): check the saved password.") }
+                else { note("Winlink is still waiting for the answer to its login challenge: tap Log in, and send nothing else to WLNK until then.") }
+                return
+            }
+            if Bots.winlinkLoggedIn(text) {
+                if winlinkListAfterLogin { winlinkListAfterLogin = false; sendMessage(to: from, text: Bots.WINLINK_LIST) }
+                return
+            }
+            // Answer the challenge when we've written to APRSLink in the last 10 minutes and know the password.
+            guard let positions = Bots.winlinkChallenge(text), now.timeIntervalSince(winlinkLoginAt) < 600 else { return }
+            guard let pw = Keychain.get(Keychain.winlinkPassword) else { note("Winlink wants your password: set it in the Winlink panel"); return }
+            guard let answer = Bots.winlinkResponse(pw, positions) else { note("Winlink asked for password letters \(positions), but the saved password is too short"); return }
+            sendMessage(to: from, text: answer)
+            winlinkLoginAt = .distantPast
+            winlinkAnsweredAt = now
+        case Bots.OTA:
+            // HOST and CHASE both need a fresh position report from us within 5 minutes.
+            if Bots.otaWantsBeacon(text) && now.timeIntervalSince(otaAskedAt) < 600 {
+                let r = beaconNow()
+                note(r == nil ? "APRS OTA: position sent" : "APRS OTA wanted a position: \(r!)")
+            }
+        case Bots.QRX:
+            let waiting = text.lowercased().hasPrefix("new msg") || text.uppercased().hasPrefix("QRX:")
+            if waiting && config.qrxAutoPull && now.timeIntervalSince(qrxPulledAt) > 300 {
+                qrxPulledAt = now
+                sendMessage(to: from, text: "RLY ALL")
+            }
+        default: break
+        }
+    }
+
+    /// Winlink: log in and list the mail. A challenge APRSLink is still waiting on (from the last hour) is answered
+    /// instead, since whatever we send would be taken as the answer.
+    func winlinkLogin(_ to: String = Bots.WINLINK) {
+        winlinkListAfterLogin = true
+        let waiting = Bots.winlinkPendingChallenge(book.recent(from: to, since: Date().addingTimeInterval(-3600)))
+        if let waiting, let pw = Keychain.get(Keychain.winlinkPassword) {
+            guard let answer = Bots.winlinkResponse(pw, waiting) else { note("Winlink asked for password letters \(waiting), but the saved password is too short"); return }
+            note("Answering Winlink's waiting login challenge")
+            sendMessage(to: to, text: answer)
+            winlinkAnsweredAt = Date()
+            winlinkLoginAt = .distantPast
+        } else {
+            sendMessage(to: to, text: Bots.WINLINK_LIST)
+        }
+    }
+
+    /// Sends to the APRS OTA bot; HOST and CHASE arm the automatic position report it will ask for.
+    func otaCommand(_ text: String) {
+        let t = text.ktTrimmed
+        if ["HOST", "QRV", "CHASE"].contains(where: { t.uppercased().hasPrefix($0) }) { otaAskedAt = Date() }
+        sendMessage(to: Bots.OTA, text: t)
+    }
+
+    /// Our grid square (4 characters), for net check-ins.
+    var gridSquare: String? {
+        location.last.map { String(Maidenhead.locator(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude).prefix(4)) }
     }
 
     /// Longest single message to [peer].
@@ -523,7 +610,7 @@ final class Engine {
             lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
             courseDeg: course, speedKnots: course == nil ? nil : loc.knots,
             altitudeM: loc.verticalAccuracy > 0 ? Int(loc.altitude) : nil,
-            symbol: config.symbol, comment: config.comment, format: config.beaconFormat, micEStatus: config.micEStatus
+            symbol: config.symbol, comment: beaconComment, format: config.beaconFormat, micEStatus: config.micEStatus
         )
         let sent = transmit(b.info, dest: b.dest)
         guard !sent.isEmpty else { return "Couldn't send." }
@@ -632,7 +719,7 @@ final class Engine {
                       now: now, read: openPeer == peer)
         }
         book.save()
-        if let s = r.stored { notify(s) }
+        if let s = r.stored { notify(s); botReply(from: peer, s.text) }
         updateBadge()
     }
 

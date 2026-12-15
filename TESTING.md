@@ -1,0 +1,83 @@
+# Things to test on the phone
+
+What the unit tests (`swift test`) can't check: the app on a phone, with real radios and real APRS traffic. Tick items
+off as they're confirmed; note anything odd beside the item. Newest features are at the end of each section.
+
+Run `xcodegen generate` before building whenever files were added.
+
+## Basics
+- [ ] Settings: callsign with SSID survives leaving and coming back to Settings, and an app restart
+- [ ] APRS-IS connects; status bar shows "Connected (verified)" with your passcode, "receive only" without
+- [ ] Stations appear on the map around you; tapping one shows its details
+- [ ] Packets tab lists traffic; search and the raw-line switch work
+- [ ] Range change in Settings changes what arrives (filter updated without reconnecting)
+
+## Messages (APRS-IS)
+- [ ] Send a message to another station; it shows "sent", then "delivered ✓" when acked
+- [ ] A message to an unreachable station retries (try 1…6), then "not delivered"; hold → Send again works
+- [ ] "Stop trying" from the hold menu
+- [ ] Incoming message: notification when the app is in the background or another conversation is open; badge count
+- [ ] Tapping the notification opens the conversation
+- [ ] "?APRSP" from another station is answered with a beacon (if "Answer position requests" is on)
+- [ ] Long text splits into parts "(1/2)" and they arrive in order
+- [ ] Swipe to delete a conversation
+
+## Beacons
+- [ ] Beacon button sends a position (check on aprs.fi): Mic-E, compressed and plain formats
+- [ ] Symbol and comment show correctly on aprs.fi
+- [ ] Fixed-interval beacons go out at the set interval
+- [ ] Smart beaconing while driving: faster at speed, extra beacons on turns, slow when parked
+
+## Bluetooth radio: GA-5WB (radio protocol)
+- [ ] Choose radio lists the GA-5WB (without "Show all"); note the name it shows
+- [ ] First connection with the radio in pairing mode; iOS asks to pair; status becomes Connected
+- [ ] Log shows "firmware …, N channels, battery …%"; status bar shows battery
+- [ ] Radio screen shows firmware, battery, the radio's own beacon, the channel list
+- [ ] APRS channel picker: choose a channel; log says "APRS now goes out on …"; the radio really uses it
+- [ ] Packets heard on RF appear with "RF" (map, Packets)
+- [ ] Beacon on RF: the radio transmits; a digipeater repeats it; Beacon alert says "Repeated by …"
+- [ ] Message on RF: shows "heard digipeated" when a digi repeats it, "delivered ✓" on the ack
+- [ ] Incoming RF message is acked on RF
+- [ ] Note in the log about INCORRECT_STATE (expected once) — and the packet still goes out
+- [ ] Routing: "Radio only", "APRS-IS only", "Radio first" each send where they say
+- [ ] Path setting (e.g. WIDE1-1 only) appears in the sent packet
+
+## Bluetooth radio: KISS
+- [ ] KissTNC is listed as "KISS TNC" and connects with KISS
+- [ ] GA-5WB with its KISS TNC on, connection set to KISS: receives and sends
+- [ ] Choosing the wrong type gives a clear log message ("no … Bluetooth service; try …")
+
+## Radio connection life
+- [ ] Turn the radio off: status "Waiting for the radio"; turn it on: reconnects by itself
+- [ ] Same with the app in the background (lock the phone), then check the log
+- [ ] Radio's own app open at the same time: what happens (expected: one app at a time)
+
+## Background
+- [ ] "Keep running in the background" on: blue location pill; APRS-IS messages still arrive with the phone locked
+- [ ] Timed/smart beacons continue with the phone locked (check aprs.fi)
+- [ ] Setting off: no pill; an RF message via the radio still wakes the app and notifies
+- [ ] After iOS ends the app (or a phone restart): radio packets relaunch it in the background (hard to force; note if seen)
+
+## Groups, bulletins, RF groups
+- [ ] Join an ANSRVR group (e.g. a test group); "J GROUP" is sent and acked by ANSRVR; member time shows
+- [ ] Post in the group: goes out as "CQ GROUP text"; others' posts arrive in the group room with their callsign
+- [ ] "Who's in it" (roll call) and Leave
+- [ ] Bulletins heard nearby collect under Bulletins (no notification); repeats not duplicated
+- [ ] RF group: add your club's name; posts to that name on RF appear; your post goes out twice on RF only
+- [ ] Mute a conversation: no notifications; bell-slash in the list
+- [ ] Block a station: its messages ignored; unblock in Settings → Messages
+- [ ] Long messages "Automatic": after a station sends you a long one, your counter shows /200 for it
+
+## Services, nets, templates
+- [ ] Messages menu (☰) → Services: tapping an example opens the conversation with it in the box
+- [ ] Service conversations show their name in the title (e.g. "WXBOT · Weather forecast")
+- [ ] WXBOT / REPEAT / WHO-IS answer (sanity check that services reply over APRS-IS and RF)
+- [ ] Winlink panel: Set password → Log in: the challenge is answered automatically and mail is listed
+- [ ] Winlink: Read 1, New email (lines arrive in order, /EX last), One-line email, Log out
+- [ ] Winlink wrong password: a log note, no repeated automatic answers
+- [ ] QRX panel: Register, Check; with "Deliver automatically" on, "RLY ALL" goes when QRX says messages wait
+- [ ] MAIL panel: leave a message for a callsign; "Check my mail"; automatic delivery adds APMAIL to the beacon comment
+- [ ] OTA panel: Who's on the air; Chase a host → the bot asks for a position and the app beacons by itself
+- [ ] Spot yourself: POTA test spot (Test only on) gets APSPOT's answer
+- [ ] Nets: #APRSThursday opens the HOTG group room with "hello from <grid>"
+- [ ] Templates button (left of the text box): built-in and your own templates (Edit my templates)

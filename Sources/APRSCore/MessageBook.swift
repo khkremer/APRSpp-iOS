@@ -60,6 +60,7 @@ public enum Room {
         if peer.hasPrefix(RF_GROUP) { return "\(peer.dropFirst(RF_GROUP.count)) · RF group" }
         if peer == "BLN:ALL" { return "Bulletins" }
         if peer.hasPrefix(BULLETINS) { return "Bulletins · \(peer.dropFirst(BULLETINS.count))" }
+        if let s = Service.named(peer) { return "\(peer) · \(s.name)" }
         return peer
     }
 
@@ -300,6 +301,11 @@ public struct MessageBook: Codable, Equatable, Sendable {
     }
 
     public func thread(_ peer: String) -> [ChatMessage] { messages.filter { $0.peer == peer } }
+
+    /// Texts received from [peer] since [since], newest first.
+    public func recent(from peer: String, since: Date) -> [String] {
+        messages.reversed().filter { !$0.outgoing && $0.peer == peer && $0.time >= since }.map(\.text)
+    }
 
     public func unread(_ peer: String? = nil) -> Int { messages.filter { !$0.read && (peer == nil || $0.peer == peer) }.count }
 

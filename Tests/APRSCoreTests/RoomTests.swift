@@ -79,3 +79,16 @@ struct RoomTests {
         #expect(Room.title("GRP:SRARC") == "SRARC · RF group")
     }
 }
+
+struct ServicesTests {
+    @Test func maidenhead() {
+        #expect(Maidenhead.locator(lat: 33.7, lon: -84.4) == "EM73tq")
+        #expect(Maidenhead.locator(lat: 51.477, lon: -0.0015) == "IO91xl")
+    }
+
+    @Test func netCheckIn() {
+        #expect(Net.all[0].checkIn(where: "EM73") == ("#HOTG", "hello from EM73"))
+        #expect(Net.all[2].checkIn(where: "EM73") == ("APRSPH", "CQ hello from EM73"))
+        #expect(Service.named("wxbot")?.name == "Weather forecast")
+    }
+}

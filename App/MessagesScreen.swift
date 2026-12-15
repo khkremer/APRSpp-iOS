@@ -26,11 +26,22 @@ struct MessagesScreen: View {
             }
             .navigationTitle("Messages")
             .navigationDestination(for: String.self) { key in
-                if key == GroupsScreen.key { GroupsScreen(open: { path.append($0) }) } else { ConversationView(peer: key) }
+                switch key {
+                case GroupsScreen.key: GroupsScreen(open: { path.append($0) })
+                case MessageScreens.services: ServicesScreen(open: open)
+                case MessageScreens.nets: NetsScreen(open: open)
+                case MessageScreens.spot: SpotScreen(open: open)
+                default: ConversationView(peer: key)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { path.append(GroupsScreen.key) } label: { Label("Groups & bulletins", systemImage: "person.3") }
+                    Menu {
+                        Button("Groups & bulletins", systemImage: "person.3") { path.append(GroupsScreen.key) }
+                        Button("Services", systemImage: "server.rack") { path.append(MessageScreens.services) }
+                        Button("Nets", systemImage: "point.3.connected.trianglepath.dotted") { path.append(MessageScreens.nets) }
+                        Button("Spot yourself", systemImage: "mappin.and.ellipse") { path.append(MessageScreens.spot) }
+                    } label: { Image(systemName: "line.3.horizontal") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { newPeer = ""; composing = true } label: { Image(systemName: "square.and.pencil") }
@@ -49,6 +60,12 @@ struct MessagesScreen: View {
                 Text("Callsign with SSID if it has one, e.g. N0CALL-9")
             }
         }
+    }
+
+    /// Opens a conversation, optionally with text ready in the compose box.
+    private func open(_ peer: String, _ text: String?) {
+        if let text { engine.draftFor[peer] = text }
+        path.append(peer)
     }
 
     private func row(_ peer: String) -> some View {
@@ -80,6 +97,7 @@ struct ConversationView: View {
     @Environment(Engine.self) private var engine
     let peer: String
     @State private var draft = ""
+    @State private var templates = false
     @FocusState private var typing: Bool
 
     private var thread: [ChatMessage] { engine.book.thread(peer) }
@@ -95,6 +113,7 @@ struct ConversationView: View {
                 Text("No radio and no verified APRS-IS connection: messages wait until there is one.")
                     .font(.caption).frame(maxWidth: .infinity).padding(8).background(.yellow.opacity(0.3))
             }
+            if BotPanel.has(peer) { BotPanel(peer: peer, startOpen: thread.isEmpty) }
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 8) {
@@ -110,7 +129,12 @@ struct ConversationView: View {
         .navigationTitle(Room.title(peer))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { menu }
-        .onAppear { engine.openPeer = peer; engine.markRead(peer) }
+        .onAppear {
+            engine.openPeer = peer
+            engine.markRead(peer)
+            if let d = engine.draftFor.removeValue(forKey: peer) { draft = d; typing = true }
+        }
+        .sheet(isPresented: $templates) { TemplatesSheet { draft = $0 } }
         .onDisappear { if engine.openPeer == peer { engine.openPeer = nil } }
         .onChange(of: thread.count) { engine.markRead(peer) }
     }
@@ -161,6 +185,7 @@ struct ConversationView: View {
         let parts = draft.ktTrimmed.isEmpty ? 0 : Messaging.split(draft, max: max).count
         return VStack(alignment: .trailing, spacing: 2) {
             HStack(alignment: .bottom) {
+                Button { templates = true } label: { Image(systemName: "text.badge.plus").font(.title3) }
                 TextField("Message", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .textFieldStyle(.roundedBorder)
