@@ -21,19 +21,27 @@ For personal use only until the APRS++ author has been asked about App Store dis
     xcodegen generate          # after adding or removing files in App/ (the .xcodeproj is not in git)
     xcodebuild -project APRSpp.xcodeproj -scheme APRSpp -destination 'generic/platform=iOS Simulator' build
 
-The app: target `APRSpp`, shown on the phone as "APRS++", bundle ID `radio.k5khk.aprspp`. Sources are in `App/`.
-So far it works as an APRS-IS station: it receives (range filter on the phone's position), shows stations on a
-map and packets in a list, and with sending turned on it messages (acks, retries, splitting long messages,
-notifications) and beacons its position (Mic-E, compressed or plain; by hand, every N minutes or by smart
-beaconing). Beacons only go out while the app is open, for now. Messages are kept in Application Support/messages.json.
-Bluetooth LE radios (Settings → Radio): KISS (KissTNC, Mobilinkd, or a radio with its KISS TNC on) or the radio's own
-protocol (BTECH UV-PRO, Radioddity GA-5WB, Vero VR-N76: packets plus battery, channels and the APRS channel).
-Messages and beacons go out on the radio and/or APRS-IS (routing setting); our packets heard back through a
-digipeater are noted. Bluetooth Classic radios and TNCs can't be used from iOS.
-Background: with "Keep running in the background" on, location updates keep the app (APRS-IS, beacons,
-retries) running; otherwise a connected radio still wakes it for packets (bluetooth-central, with state
-restoration).
-Our packets use the tocall APZKHK (APZ = experimental), not APRS++'s APZMHA.
+The app: target `APRSpp`, shown on the phone as "APRS++", bundle ID `radio.k5khk.aprspp`. Sources are in `App/`;
+the home-screen widget is the `APRSWidget` extension in `Widget/` (sharing `Shared/` through the App Group
+`group.radio.k5khk.aprspp`). Our packets use the tocall APZKHK (APZ = experimental), not APRS++'s APZMHA.
+
+What it does, as APRS++ does:
+- Links: APRS-IS; Bluetooth LE radios and TNCs (KISS, or the BTECH/Radioddity/Vero radio protocol with battery,
+  channels, the APRS channel, the radio's GPS); a Digirig or other USB audio interface as a sound-card modem (VOX).
+  Routing (radio and/or APRS-IS), path, fill-in or wide digipeater.
+- Messages: acks, retries, long messages, reply-acks, groups (ANSRVR), bulletins, RF groups, services with guided
+  panels (Winlink with Keychain password, QRX, MAIL, OTA, spotting), nets, templates, tactical names, mute and block,
+  notification reply and retry actions; messages to friends wait until they're heard.
+- Friends: on-the-air and proximity alerts, followed over APRS-IS anywhere.
+- Beacons: Mic-E, compressed or plain; by hand, fixed or smart; position from the phone, the radio's GPS or a spot set on
+  the map; emergency mode; who repeated the last beacon; objects placed on the map.
+- Stations: map with trails, routes and filters; a Stations list; station pages with track, weather charts, telemetry
+  and packets; history kept for a set number of days (Application Support: history.json, messages.json, friends.json,
+  objects.json).
+- Background operation (location session, bluetooth-central with state restoration, audio for the modem), a widget,
+  a diagnostics report.
+
+What to check on the phone is listed in `TESTING.md`.
 
 ## Notes on the port
 
@@ -48,4 +56,7 @@ Our packets use the tocall APZKHK (APZ = experimental), not APRS++'s APZMHA.
 ## iOS limits (versus Android)
 
 Not possible on iOS: Bluetooth Classic (SPP) radios and TNCs, and Digirig PTT over the serial RTS line or the CM108 GPIO.
-Works: APRS-IS, Bluetooth LE to the UV-PRO (radio protocol) and to BLE KISS TNCs, and a Digirig as a sound card with VOX.
+Works: APRS-IS, Bluetooth LE to the UV-PRO (radio protocol) and to BLE KISS TNCs, and a Digirig as a sound card with VOX
+(or the Digirig Lite's VOX tone).
+Not ported: offline maps (upstream draws Mapsforge files with osmdroid; SwiftUI's MapKit can't show other tiles, so this
+would need an MKMapView rewrite with MBTiles), and the update check (it fetches upstream's Android APK version).
