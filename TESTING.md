@@ -136,7 +136,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Phone locked: still receives (audio background mode)
 
 ## Widget
-- [ ] Building to the phone: Xcode's automatic signing registers the App Group (group.radio.k5khk.aprspp) for both targets; if it complains, open Signing & Capabilities once for APRSpp and APRSWidget
+- [x] Building to the phone: Xcode's automatic signing registers the App Group (group.radio.k5khk.aprspp) for both targets. If it says "PLA Update available", accept the new Program License Agreement at developer.apple.com, then restart Xcode
 - [ ] Add the APRS++ widget (small and medium): radio/internet dots, last message, unread count, friends on the air (medium)
 - [ ] Tapping the message opens that conversation; "Emergency…" opens the app's confirmation (never starts by itself)
 - [ ] Widget updates within a few seconds of a new message or the radio connecting
