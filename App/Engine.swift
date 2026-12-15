@@ -799,6 +799,7 @@ final class Engine {
                    + (c.emergency ? " · EMERGENCY ON" : "") + " · path \(c.path)" + (heardBy.isEmpty ? "" : " · repeated by " + heardBy.joined(separator: ", ")))
         out.append("Digipeater: \(c.digipeater)" + (c.digipeater != "off" ? " · relayed \(relayCount)" : ""))
         out.append("Messages: \(book.messages.count) stored, \(book.messages.filter(\.pending).count) being sent · retries every \(c.retryStepS) s, \(c.maxTries) copies")
+        if !WidgetSnapshot.available { out.append("Widget: not working — this build isn't signed with the App Group (Signing & Capabilities in Xcode)") }
         out.append("Stations: \(stations.count) · friends \(friends.count) · objects \(objects.count)")
         if let i = radioInfo {
             out.append("")

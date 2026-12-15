@@ -17,9 +17,12 @@ struct WidgetSnapshot: Codable {
     var emergency = false
     var updated = Date()
 
-    private static var url: URL? {
+    /// Looked up once: without the App Group entitlement iOS logs an error on every lookup.
+    private static let url: URL? =
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?.appendingPathComponent("widget.json")
-    }
+
+    /// False when the build wasn't signed with the App Group, so the widget can't see the app's data.
+    static var available: Bool { url != nil }
 
     static func load() -> WidgetSnapshot {
         guard let u = url, let d = try? Data(contentsOf: u), let s = try? JSONDecoder().decode(WidgetSnapshot.self, from: d) else { return WidgetSnapshot() }
