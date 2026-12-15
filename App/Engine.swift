@@ -1,4 +1,5 @@
 import APRSCore
+import AVFoundation
 import CoreLocation
 import Foundation
 import UIKit
@@ -186,6 +187,11 @@ final class Engine {
         started = true
         loadHistory()
         applyRetries()
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
+            let reason = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+            guard reason == .newDeviceAvailable || reason == .oldDeviceUnavailable else { return }
+            Task { @MainActor in self?.audioRouteChanged() }
+        }
         location.setFast(config.beaconMode == "smart" || config.emergency)
         location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
@@ -318,9 +324,11 @@ final class Engine {
         radioRetry?.cancel()
         // The same radio again (after a drop, or the connection iOS restored at relaunch): keep the Bluetooth
         // side, connect(id:mode:) carries on with it.
-        let same = config.radioOn && bluetooth.currentId != nil && bluetooth.currentId == UUID(uuidString: config.radioId)
+        let same = config.radioOn && config.radioKind == "bluetooth" && bluetooth.currentId != nil && bluetooth.currentId == UUID(uuidString: config.radioId)
         closeRadio(keepBluetooth: same)
+        stopModem()
         guard config.radioOn else { radioState = .off; return }
+        if config.radioKind == "audio" { startModem(); return }
         guard let id = UUID(uuidString: config.radioId) else { radioState = .noRadio; return }
         bluetooth.activate()
         switch bluetooth.state {
@@ -520,7 +528,51 @@ final class Engine {
     }
 
     /// The radio link is up.
-    var radioUp: Bool { radioLink.map { !$0.closed } ?? false }
+    var radioUp: Bool { radioLink.map { !$0.closed } ?? modem?.running ?? false }
+
+    /// Sends a frame on the radio: the Bluetooth link or the sound-card modem.
+    private func rfSend(_ f: Ax25Frame) throws {
+        if let m = modem { try m.send(f); return }
+        guard let r = radioLink, !r.closed else { throw ModemError("No radio connected") }
+        try r.send(f)
+    }
+
+    // MARK: - Sound-card modem (Digirig)
+
+    private(set) var modem: AudioModem?
+
+    private func startModem() {
+        radioState = .connecting
+        AVAudioApplication.requestRecordPermission { [weak self] ok in
+            Task { @MainActor in
+                guard let self, self.config.radioOn, self.config.radioKind == "audio" else { return }
+                guard ok else { self.radioState = .reconnecting("microphone not allowed (Settings → APRS++)"); return }
+                let m = AudioModem(ptt: self.config.ptt, txDelayMs: self.config.modemTxDelayMs, txLevel: Float(self.config.modemTxLevel) / 100,
+                                   onFrame: { [weak self] f in self?.receive(f, via: "RF") },
+                                   onInfo: { [weak self] t in self?.note(t) })
+                do {
+                    try m.start()
+                    self.modem = m
+                    self.radioState = .connected
+                } catch {
+                    self.radioState = .reconnecting("\(error) · tap to retry in Settings → Radio")
+                    self.note("Audio modem: \(error)")
+                }
+            }
+        }
+    }
+
+    private func stopModem() {
+        modem?.stop()
+        modem = nil
+    }
+
+    /// Restarts the modem when the audio route changes (the interface plugged in or out).
+    func audioRouteChanged() {
+        guard config.radioOn, config.radioKind == "audio" else { return }
+        note("Audio route changed: restarting the modem")
+        restartRadio()
+    }
 
     /// Which links our packets go out on, by the routing setting and what's connected ("RF", "IS").
     private func txLinks() -> [String] {
@@ -539,10 +591,10 @@ final class Engine {
         guard canSend else { return [] }
         var sent: [String] = []
         for l in links ?? txLinks() {
-            if l == "RF", let radio = radioLink, !radio.closed {
+            if l == "RF", radioUp {
                 let f = ourFrame(info, dest: dest, rf: true)
                 do {
-                    try radio.send(f)
+                    try rfSend(f)
                     sent.append(l)
                     addPacket(PacketEntry(time: Date(), via: "TX RF", packet: Aprs.parse(f), line: f.toTnc2()))
                 } catch {
@@ -629,15 +681,14 @@ final class Engine {
     /// Relays a packet heard on the radio, if the digipeater is on and the path asks for it.
     private func digipeat(_ frame: Ax25Frame) {
         let mode = Digipeater.mode(config.digipeater)
-        guard mode != .off, canSend, let link = radioLink, !link.closed,
-              let out = Digipeater.relay(frame, myCall: myCall, mode: mode) else { return }
+        guard mode != .off, canSend, radioUp, let out = Digipeater.relay(frame, myCall: myCall, mode: mode) else { return }
         let now = Date()
         let key = frame.source + ">" + frame.dest + ":" + frame.infoText
         relayed = relayed.filter { now.timeIntervalSince($0.value) < 30 }
         guard relayed[key] == nil else { return }
         relayed[key] = now
         do {
-            try link.send(out)
+            try rfSend(out)
             relayCount += 1
             addPacket(PacketEntry(time: now, via: "TX RF", packet: Aprs.parse(out), line: out.toTnc2()))
         } catch {

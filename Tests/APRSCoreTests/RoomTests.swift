@@ -128,3 +128,17 @@ struct FriendsAndTacticalTests {
         #expect(Tactical.parse("NOT A CALL=x;=y;K1ABC=").isEmpty)
     }
 }
+
+struct ModemRateTests {
+    @Test(arguments: [44100, 48000])
+    func loopbackAtSoundCardRates(rate: Int) throws {
+        let f = Ax25Frame.fromTnc2("N0CALL-9>APZKHK,WIDE1-1:!3345.00N/08423.00W>test at \(rate)")!
+        var got: [Ax25Frame] = []
+        let d = AfskDemodulator(sampleRate: rate) { if let x = Ax25Frame.decode($0) { got.append(x) } }
+        // Quiet, the packet, quiet: as from the radio.
+        let audio = [Float](repeating: 0, count: rate / 10) + AfskModulator(sampleRate: rate, amplitude: 0.4).modulate(try f.encode(), txDelayMs: 300)
+            + [Float](repeating: 0, count: rate / 10)
+        d.feed(audio)
+        #expect(got.first == f)
+    }
+}

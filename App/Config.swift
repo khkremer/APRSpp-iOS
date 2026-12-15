@@ -74,6 +74,13 @@ struct Config: Codable, Equatable {
     /// Keep running (APRS-IS, beacons, message retries) in the background, using location updates.
     var keepRunning = true
 
+    /// "bluetooth" (a radio or TNC over Bluetooth LE) or "audio" (any radio through a Digirig: the phone is the modem).
+    var radioKind = "bluetooth"
+    var ptt = AudioModem.Ptt.vox
+    var modemTxDelayMs = 300
+    /// Transmit level, percent.
+    var modemTxLevel = 50
+
     /// Connect to the chosen Bluetooth radio or TNC.
     var radioOn = false
     /// The device's CoreBluetooth identifier, and its name for display.
@@ -132,6 +139,10 @@ struct Config: Codable, Equatable {
         muted = v(.muted, d.muted)
         blocked = v(.blocked, d.blocked)
         radioOn = v(.radioOn, d.radioOn)
+        radioKind = v(.radioKind, d.radioKind)
+        ptt = v(.ptt, d.ptt)
+        modemTxDelayMs = v(.modemTxDelayMs, d.modemTxDelayMs)
+        modemTxLevel = v(.modemTxLevel, d.modemTxLevel)
         radioId = v(.radioId, d.radioId)
         radioName = v(.radioName, d.radioName)
         radioProtocol = v(.radioProtocol, d.radioProtocol)
@@ -154,7 +165,8 @@ struct Config: Codable, Equatable {
 
     /// Settings that need a new radio connection when they change.
     func sameRadio(as o: Config) -> Bool {
-        radioOn == o.radioOn && radioId == o.radioId && radioProtocol == o.radioProtocol
+        radioOn == o.radioOn && radioId == o.radioId && radioProtocol == o.radioProtocol && radioKind == o.radioKind
+            && (radioKind != "audio" || (ptt == o.ptt && modemTxDelayMs == o.modemTxDelayMs && modemTxLevel == o.modemTxLevel))
     }
 
     /// The path as a list ("WIDE1-1,WIDE2-1" → two entries).

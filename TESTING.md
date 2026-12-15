@@ -125,3 +125,12 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Status bar weather line: nearest report (temperature, wind, distance, age); off in Settings → History
 - [ ] Settings → Diagnostics report: Run, Copy, Share; radio section filled when the GA-5WB is connected
 - [ ] Settings → About: links open
+
+## Sound-card modem (Digirig)
+- [ ] Settings → Radio → Radio type "Audio interface (Digirig)": microphone permission asked; log names the audio route (USB device → USB device)
+- [ ] Input level meter moves with the radio's audio; "packet" shows while one is heard; packets appear with "RF"
+- [ ] Radio on VOX: a beacon keys the radio and is heard (another radio, or aprs.fi through an iGate); adjust TX delay if the start is cut
+- [ ] Digirig Lite with "VOX (tone on the right channel)": keys without the radio's VOX
+- [ ] Test tone: 3 s alternating tones; set the transmit level for a clean signal
+- [ ] Unplug/replug the interface: the modem restarts on the new route
+- [ ] Phone locked: still receives (audio background mode)

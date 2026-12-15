@@ -12,7 +12,18 @@ struct RadioScreen: View {
         @Bindable var engine = engine
         Form {
             Section {
-                Toggle("Use a radio or TNC", isOn: $engine.config.radioOn)
+                Toggle("Use a radio", isOn: $engine.config.radioOn)
+                Picker("Radio type", selection: $engine.config.radioKind) {
+                    Text("Bluetooth radio or TNC").tag("bluetooth")
+                    Text("Audio interface (Digirig)").tag("audio")
+                }
+            } footer: {
+                Text(engine.config.radioKind == "bluetooth" ? "For the UV-PRO, GA-5WB and similar radios, or a Bluetooth TNC: the radio does the packet modem work."
+                     : "Any radio with a Digirig (or another USB audio interface) plugged into the phone: the phone does the packet modem work.")
+            }
+
+            if engine.config.radioKind == "audio" { modemSettings } else {
+            Section {
                 NavigationLink {
                     RadioPicker()
                 } label: {
@@ -31,6 +42,7 @@ struct RadioScreen: View {
 
             if engine.config.radioProtocol == .benshi, engine.radioState == .connected {
                 radioDetails
+            }
             }
 
             Section {
@@ -60,6 +72,39 @@ struct RadioScreen: View {
         .navigationTitle("Radio")
         .onAppear { path = engine.config.path }
         .onDisappear { if path != engine.config.path { engine.config.path = path } }
+    }
+
+    @ViewBuilder private var modemSettings: some View {
+        @Bindable var engine = engine
+        Section {
+            LabeledContent("Status", value: engine.radioState.label)
+            if let m = engine.modem {
+                LabeledContent("Audio", value: m.route)
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    HStack {
+                        Text("Input level")
+                        ProgressView(value: Double(min(1, m.level * 2)))
+                        if m.busy { Text("packet").font(.caption).foregroundStyle(.green) }
+                    }
+                }
+            }
+            Button("Restart the modem") { engine.restartRadio() }
+        } header: { Text("Sound-card modem") } footer: {
+            Text("Plug the Digirig in (USB-C, or Lightning with Apple's camera adapter) before turning this on. Set the radio's volume so the input level sits around the middle on packets.")
+        }
+        Section {
+            Picker("Keying (PTT)", selection: $engine.config.ptt) {
+                ForEach(AudioModem.Ptt.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            Stepper("TX delay \(engine.config.modemTxDelayMs) ms", value: $engine.config.modemTxDelayMs, in: 100...1000, step: 50)
+            VStack(alignment: .leading) {
+                Text("Transmit level \(engine.config.modemTxLevel)%")
+                Slider(value: Binding(get: { Double(engine.config.modemTxLevel) }, set: { engine.config.modemTxLevel = Int($0) }), in: 5...100, step: 5)
+            }
+            Button("Send a 3-second test tone (transmits!)") { engine.modem?.testTone() }.disabled(engine.modem == nil)
+        } header: { Text("Transmitting") } footer: {
+            Text("iOS can't key a Digirig Mobile's serial PTT: set the radio to VOX, or use a Digirig Lite's VOX with the right-channel tone. A longer TX delay gives the VOX time to key up. Set the level so a radio nearby hears a clear, not distorted, tone.")
+        }
     }
 
     @ViewBuilder private var radioDetails: some View {
