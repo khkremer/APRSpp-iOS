@@ -141,3 +141,8 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Tapping the message opens that conversation; "Emergency…" opens the app's confirmation (never starts by itself)
 - [ ] Widget updates within a few seconds of a new message or the radio connecting
 - [ ] Radio screen warnings (GA-5WB): TX delay, noise suppression, squelch 0, narrow or non-APRS channel, BSS beacon format — each shows when it applies
+
+## Offline map (does MapKit use Apple Maps' offline downloads?)
+- [ ] Download an area in Apple Maps; pick a control area far outside it that you haven't looked at in APRS++
+- [ ] Airplane mode (Bluetooth back on if the radio is in use); in APRS++ zoom to street level in parts of the downloaded area not viewed before, then in the control area
+- [ ] Result: downloaded area sharp and control blank → offline downloads work; both blank → they don't; both sharp → cache, pick a farther control
