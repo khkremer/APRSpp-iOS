@@ -64,7 +64,9 @@ final class Engine {
             if !config.sameLink(as: oldValue) { reconnect() } else { updateFilter() }
             if !config.sameRadio(as: oldValue) { restartRadio() }
             if config.radioDataChannel != oldValue.radioDataChannel, let l = radioLink { Task { await applyDataChannel(l) } }
-            if config.beaconMode != oldValue.beaconMode { location.setFast(config.beaconMode == "smart") }
+            if config.beaconMode != oldValue.beaconMode || config.emergency != oldValue.emergency {
+                location.setFast(config.beaconMode == "smart" || config.emergency)
+            }
             if config.keepRunning != oldValue.keepRunning { location.setBackground(config.keepRunning) }
         }
     }
@@ -134,7 +136,7 @@ final class Engine {
     func start() {
         guard !started else { return }
         started = true
-        location.setFast(config.beaconMode == "smart")
+        location.setFast(config.beaconMode == "smart" || config.emergency)
         location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
             self?.updateFilter()
@@ -226,7 +228,9 @@ final class Engine {
 
     private func currentFilter() -> String {
         let loc = location.last?.coordinate
-        return AprsIs.filter(callsign: config.callsign, lat: loc?.latitude, lon: loc?.longitude, rangeKm: config.rangeKm)
+        // b/ follows friends wherever they are.
+        return AprsIs.filter(callsign: config.callsign, lat: loc?.latitude, lon: loc?.longitude, rangeKm: config.rangeKm,
+                             friends: friends.map { ($0.call, $0.exact) })
     }
 
     /// Tells the server about a new position or range, on the open connection.
@@ -462,7 +466,12 @@ final class Engine {
         let before = book
         let links = txLinks()
         let tx = book.due(now: Date(), canSend: canSend && !links.isEmpty, via: links.map { $0 == "RF" ? "RF" : "APRS-IS" }.joined(separator: "+"),
-                           canSendRF: canSend && radioUp)
+                           canSendRF: canSend && radioUp, isFriend: { [friends] c in friends.contains { $0.matches(c) } })
+        for m in book.justFailed {
+            let to = MessageBook.wire(m).to
+            alert(title: "Not delivered to \(show(to))",
+                  body: "\"\(m.text)\"" + (m.state == .waiting || config.retryWhenHeard ? " · goes again when they're heard" : ""), peer: m.peer)
+        }
         // RF group posts are local: radio only.
         for t in tx { transmit(t.info, links: t.rfOnly ? ["RF"] : links) }
         if book != before { book.save() }
@@ -477,6 +486,138 @@ final class Engine {
         book.send(to: peer, text: text, maxLength: maxLength(peer), now: Date())
         book.save()
         pump()
+    }
+
+    // MARK: - Friends, tactical names, emergency
+
+    static let EMERGENCY_RATE = 60
+    private(set) var friends: [Friend] = Friend.load()
+    private var friendAlerted: [String: Date] = [:]
+    private var emergencyAlerted: [String: Date] = [:]
+    private var nearNow: [String: Bool] = [:]
+    /// A received TACTICAL list waiting for "use these names?".
+    var tacticalOffer: (from: String, names: [String: String])?
+    private var tacticalSeen: [String: Date] = [:]
+
+    func friendFor(_ call: String) -> Friend? { friends.first { $0.matches(call) } }
+
+    /// "Shelter 3 (KK4ABC-9)", or the callsign.
+    func show(_ call: String) -> String { config.tactical[call.uppercased()].map { "\($0) (\(call))" } ?? call }
+
+    private func saveFriends() { Friend.save(friends); updateFilter() }
+
+    func addFriend(_ call: String, name: String = "", exact: Bool = false) {
+        let c = call.ktTrimmed.uppercased()
+        guard !c.isEmpty else { return }
+        friends.removeAll { $0.call == c }
+        // Already heard? Start from then, so adding someone who's on the air doesn't alert straight away.
+        let st = stations.values.filter { exact || c.contains("-") ? $0.id == c : Friends.base($0.id) == c }.max { $0.lastHeard < $1.lastHeard }
+        friends.append(Friend(call: c, name: name.ktTrimmed, exact: exact && !c.contains("-"), lastHeard: st?.lastHeard, heardAs: st?.id ?? "", via: st?.via ?? ""))
+        saveFriends()
+    }
+
+    func updateFriend(_ f: Friend) {
+        guard let i = friends.firstIndex(where: { $0.call == f.call }) else { return }
+        friends[i] = f
+        saveFriends()
+    }
+
+    func removeFriend(_ call: String) { friends.removeAll { $0.call == call }; config.proximity[call] = nil; saveFriends() }
+
+    /// The station page's Friend switch: this station's base callsign (all its SSIDs), or remove the friend it matches.
+    func setFriend(_ call: String, _ on: Bool) {
+        if on { addFriend(Friends.base(call)) } else if let f = friendFor(call) { removeFriend(f.call) }
+    }
+
+    /// Any packet from [call]: re-send messages waiting for it, note friends, alert when one comes back.
+    private func heardFrom(_ call: String, via: String) {
+        let now = Date()
+        let f = friendFor(call)
+        let again = book.heard(call, now: now, isFriend: f != nil, retryFailed: config.retryWhenHeard)
+        if !again.isEmpty {
+            for t in again { note("\(call) heard again: re-sending \"\(t.prefix(30))\"") }
+            book.save()
+        }
+        guard var f, let i = friends.firstIndex(where: { $0.call == f.call }) else { return }
+        let gap = TimeInterval(config.friendGapMin * 60)
+        let back = f.lastHeard.map { now.timeIntervalSince($0) > gap } ?? true
+        // RF wins over the internet for half an hour, as for stations.
+        let how = via == "RF" ? "RF" : (f.via == "RF" && f.lastHeard.map { now.timeIntervalSince($0) < 1800 } == true ? "RF" : "IS")
+        if f.lastHeard.map({ now.timeIntervalSince($0) > 30 }) ?? true || f.heardAs != call || f.via != how {
+            f.lastHeard = now; f.heardAs = call; f.via = how
+            friends[i] = f
+            Friend.save(friends)
+        }
+        if back && f.bell && config.friendAlerts && now.timeIntervalSince(friendAlerted[f.call] ?? .distantPast) > gap {
+            friendAlerted[f.call] = now
+            let who = f.name.isEmpty ? call : "\(f.name) (\(call))"
+            alert(title: "Friend on the air", body: "\(who) is on the air · heard " + (how == "RF" ? "on the radio" : "over the internet"), peer: call)
+        }
+    }
+
+    func setProximity(_ call: String, miles: Int?) { config.proximity[call.uppercased()] = miles }
+
+    private func checkProximity(_ call: String, lat: Double, lon: Double) {
+        guard let f = friendFor(call), let limit = config.proximity[f.call], let me = location.last else { return }
+        let miles = me.distance(from: CLLocation(latitude: lat, longitude: lon)) / 1609.34
+        // Alert on the way in, once; re-armed after they've been outside (with a margin so the edge doesn't chatter).
+        if miles <= Double(limit) && nearNow[f.call] != true {
+            nearNow[f.call] = true
+            let who = f.name.isEmpty ? show(call) : "\(f.name) (\(call))"
+            alert(title: "Friend nearby", body: String(format: "%@ is %.1f miles away", who, miles), peer: call)
+        } else if miles > Double(limit) * 1.15 {
+            nearNow[f.call] = false
+        }
+    }
+
+    func setTactical(_ call: String, _ label: String?) {
+        let l = label?.ktTrimmed ?? ""
+        config.tactical[call.uppercased()] = l.isEmpty ? nil : String(l.prefix(20))
+    }
+
+    /// Sends all our tactical names as TACTICAL messages (no acks). Returns how many messages.
+    @discardableResult
+    func shareTactical() -> Int {
+        let parts = Tactical.messages(config.tactical)
+        for p in parts { book.send(to: Tactical.ADDRESSEE, text: p, now: Date(), withId: false) }
+        book.save(); pump()
+        return parts.count
+    }
+
+    private func tacticalReceived(from: String, _ text: String) {
+        let names = Tactical.parse(text)
+        guard !names.isEmpty, !names.allSatisfy({ config.tactical[$0.key] == $0.value }) else { return }
+        let key = from + "|" + text
+        if Date().timeIntervalSince(tacticalSeen[key] ?? .distantPast) < 6 * 3600 { return }   // asked already
+        tacticalSeen[key] = Date()
+        if let cur = tacticalOffer, cur.from == from { tacticalOffer = (from, cur.names.merging(names) { $1 }) } else { tacticalOffer = (from, names) }
+    }
+
+    func answerTacticalOffer(_ use: Bool) {
+        if use, let o = tacticalOffer { config.tactical.merge(o.names) { $1 } }
+        tacticalOffer = nil
+    }
+
+    /// Asks [call] for its position now ("?APRSP"); its beacon comes back as a normal position report.
+    func askPosition(_ call: String) {
+        book.send(to: call, text: "?APRSP", now: Date(), withId: false)
+        book.save(); pump()
+    }
+
+    /// Emergency on: the first emergency beacon now. Off: a normal beacon tells everyone it's over.
+    func setEmergency(_ on: Bool) {
+        config.emergency = on
+        beaconNow()
+    }
+
+    /// A notification that isn't a message (friends, emergencies, failures); tapping it opens [peer]'s conversation.
+    private func alert(title: String, body: String, peer: String) {
+        let c = UNMutableNotificationContent()
+        c.title = title
+        c.body = body
+        c.sound = .default
+        c.userInfo = ["peer": peer]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 
     // MARK: - Services
@@ -610,7 +751,8 @@ final class Engine {
             lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
             courseDeg: course, speedKnots: course == nil ? nil : loc.knots,
             altitudeM: loc.verticalAccuracy > 0 ? Int(loc.altitude) : nil,
-            symbol: config.symbol, comment: beaconComment, format: config.beaconFormat, micEStatus: config.micEStatus
+            symbol: config.symbol, comment: beaconComment, format: config.beaconFormat, micEStatus: config.micEStatus,
+            emergency: config.emergency
         )
         let sent = transmit(b.info, dest: b.dest)
         guard !sent.isEmpty else { return "Couldn't send." }
@@ -625,6 +767,7 @@ final class Engine {
     /// Fixed-interval beacons, and the smart beacon's slow rate when no GPS updates arrive (parked indoors).
     private func checkTimedBeacon() {
         guard canSend, !txLinks().isEmpty else { return }
+        if config.emergency { if secondsSinceBeacon >= Self.EMERGENCY_RATE { beaconNow() }; return }
         switch config.beaconMode {
         case "fixed": if secondsSinceBeacon >= config.beaconMinutes * 60 { beaconNow() }
         case "smart": if secondsSinceBeacon >= SmartBeacon.preset(config.smartPreset).slowRate { beaconNow() }
@@ -633,8 +776,12 @@ final class Engine {
     }
 
     private func checkSmartBeacon(_ loc: CLLocation) {
-        guard config.beaconMode == "smart", canSend, !txLinks().isEmpty else { return }
+        guard config.beaconMode == "smart" || config.emergency, canSend, !txLinks().isEmpty else { return }
         let sb = SmartBeacon.preset(config.smartPreset)
+        if config.emergency {
+            if secondsSinceBeacon >= min(sb.rate(loc.speedMph), Self.EMERGENCY_RATE) { beaconNow() }
+            return
+        }
         if sb.due(secondsSinceLast: secondsSinceBeacon, speedMph: loc.speedMph, course: loc.movingCourse, lastCourse: lastBeaconCourse) {
             beaconNow()
         }
@@ -642,6 +789,7 @@ final class Engine {
 
     /// When the next automatic beacon goes, in words.
     var beaconPlan: String {
+        if config.emergency { return "Emergency: every minute" }
         switch config.beaconMode {
         case "fixed": return "Every \(config.beaconMinutes) min while the app is open"
         case "smart":
@@ -670,10 +818,16 @@ final class Engine {
             }
             return
         }
+        heardFrom(src, via: via)
         switch pkt.data {
         case .position(let p):
             let name = p.objectName ?? pkt.source
             if p.killed { stations[name] = nil; return }
+            if p.objectName == nil { checkProximity(name, lat: p.lat, lon: p.lon) }
+            if p.emergency, Date().timeIntervalSince(emergencyAlerted[name] ?? .distantPast) > 600 {
+                emergencyAlerted[name] = Date()
+                alert(title: "🚨 Emergency: \(show(name))", body: String(format: "%.5f, %.5f %@", p.lat, p.lon, p.comment).ktTrimmed, peer: name)
+            }
             // Weather stations' "DDD/SSS" is wind, which the position parser took as course/speed.
             var comment = p.comment
             if p.symbol == "_", let c = p.courseDeg, let s = p.speedKnots { comment = String(format: "%03d/%03d", c, s) + comment }
@@ -688,6 +842,8 @@ final class Engine {
             let to = m.addressee.uppercased()
             if !myCall.isEmpty && to == myCall {
                 incoming(from: src, m, via: via)
+            } else if to == Tactical.ADDRESSEE {
+                tacticalReceived(from: src, m.text)
             } else if config.rfGroups.contains(to) {
                 if let s = book.rfGroupPost(from: src, group: to, text: m.text, via: via, now: Date(), viewing: openPeer) {
                     book.save(); notify(s); updateBadge()

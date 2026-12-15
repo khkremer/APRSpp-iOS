@@ -7,6 +7,7 @@ struct SettingsScreen: View {
     /// so typing a callsign doesn't reconnect on every letter.
     @State private var callsign = ""
     @State private var server = ""
+    @State private var confirmEmergency = false
     @FocusState private var focus: Field?
     private enum Field { case callsign, server }
 
@@ -102,6 +103,7 @@ struct SettingsScreen: View {
                     Picker("Long messages", selection: $engine.config.longMessages) {
                         Text("Off").tag("off"); Text("Automatic").tag("auto"); Text("Always").tag("always")
                     }
+                    Toggle("Send again when the station is heard", isOn: $engine.config.retryWhenHeard)
                     if !engine.config.blocked.isEmpty {
                         NavigationLink("Blocked stations (\(engine.config.blocked.count))") { BlockedList() }
                     }
@@ -111,6 +113,22 @@ struct SettingsScreen: View {
                     case "always": Text("Up to 200 characters in one message. Some radios cut them off at 67 characters and still acknowledge them.")
                     default: Text("Longer text is split into 67-character parts, which every station can read.")
                     }
+                }
+
+                Section {
+                    Toggle("Alert when a friend is back on the air", isOn: $engine.config.friendAlerts)
+                    Stepper("After \(engine.config.friendGapMin / 60) h of silence", value: $engine.config.friendGapMin, in: 30...720, step: 30)
+                    NavigationLink("Tactical names (\(engine.config.tactical.count))") { TacticalList() }
+                } header: { Text("Friends") } footer: {
+                    Text("Friends are in Messages → ☰ → Friends. Tactical names (\"Shelter 3\") show instead of callsigns; set one on a station's page.")
+                }
+
+                Section {
+                    Toggle(isOn: Binding(get: { engine.config.emergency }, set: { on in if on { confirmEmergency = true } else { engine.setEmergency(false) } })) {
+                        Label("Emergency", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    }
+                } footer: {
+                    Text("Beacons with the Mic-E EMERGENCY status every minute, which alerts every station and APRS client nearby. Only for a real emergency.")
                 }
 
                 Section {
@@ -135,6 +153,11 @@ struct SettingsScreen: View {
                 }
             }
             .navigationTitle("Settings")
+            .confirmationDialog("Send emergency beacons?", isPresented: $confirmEmergency, titleVisibility: .visible) {
+                Button("Start emergency beacons", role: .destructive) { engine.setEmergency(true) }
+            } message: {
+                Text("Every station and APRS client nearby will be alerted. Use it only when life or property is in danger.")
+            }
             .onAppear {
                 callsign = engine.config.callsign
                 server = engine.config.server
@@ -179,5 +202,29 @@ private struct BlockedList: View {
                 .onDelete { idx in for i in idx { engine.setBlocked(engine.config.blocked[i], false) } }
         }
         .navigationTitle("Blocked")
+    }
+}
+
+private struct TacticalList: View {
+    @Environment(Engine.self) private var engine
+    @State private var sent: Int?
+    var body: some View {
+        List {
+            Section {
+                ForEach(engine.config.tactical.keys.sorted(), id: \.self) { k in
+                    LabeledContent(engine.config.tactical[k] ?? "", value: k)
+                }
+                .onDelete { idx in
+                    let keys = engine.config.tactical.keys.sorted()
+                    for i in idx { engine.setTactical(keys[i], nil) }
+                }
+            } footer: { Text("Set a name on a station's page (tap it on the map). Names other stations share are offered to you.") }
+            Section {
+                Button("Share these names (TACTICAL message)") { sent = engine.shareTactical() }
+                    .disabled(engine.config.tactical.isEmpty || !engine.canSend)
+                if let sent { Text("Sent as \(sent) message(s)").font(.caption) }
+            }
+        }
+        .navigationTitle("Tactical names")
     }
 }

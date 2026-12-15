@@ -13,6 +13,8 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
         case rejected
         /// Ours, out of tries.
         case failed
+        /// Ours, out of tries to a friend: goes again when they're heard.
+        case waiting
         /// Ours, given up by the user.
         case stopped
         /// Ours, sent without an ID (nobody acks it): done after one transmission.
@@ -37,6 +39,8 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     public var via = ""
     /// In a room: who wrote it (incoming only).
     public var sender: String?
+    /// How many times it was sent again from the start because the station was heard after it had failed.
+    public var cycles = 0
 
     public init(peer: String, outgoing: Bool, text: String, msgId: String?, state: State, time: Date, read: Bool = true, via: String = "") {
         self.peer = peer; self.outgoing = outgoing; self.text = text; self.msgId = msgId; self.state = state
@@ -44,6 +48,26 @@ public struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     }
 
     public var pending: Bool { outgoing && (state == .queued || state == .sent || state == .digipeated) }
+
+    private enum CodingKeys: String, CodingKey { case id, peer, outgoing, text, msgId, state, time, tries, nextTry, read, via, sender, cycles }
+
+    /// Tolerant of files from older versions (fields added later get their defaults).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        peer = try c.decode(String.self, forKey: .peer)
+        outgoing = try c.decode(Bool.self, forKey: .outgoing)
+        text = try c.decode(String.self, forKey: .text)
+        msgId = try c.decodeIfPresent(String.self, forKey: .msgId)
+        state = (try? c.decode(State.self, forKey: .state)) ?? .received
+        time = try c.decode(Date.self, forKey: .time)
+        tries = try c.decodeIfPresent(Int.self, forKey: .tries) ?? 0
+        nextTry = try c.decodeIfPresent(Date.self, forKey: .nextTry)
+        read = try c.decodeIfPresent(Bool.self, forKey: .read) ?? true
+        via = try c.decodeIfPresent(String.self, forKey: .via) ?? ""
+        sender = try c.decodeIfPresent(String.self, forKey: .sender)
+        cycles = try c.decodeIfPresent(Int.self, forKey: .cycles) ?? 0
+    }
 }
 
 /// Thread keys that aren't a station.
@@ -75,6 +99,10 @@ public enum Room {
 public struct MessageBook: Codable, Equatable, Sendable {
     public private(set) var messages: [ChatMessage] = []
     private var counter = 0
+    /// Messages that ran out of tries in the last call to due(), for a "not delivered" notification.
+    public private(set) var justFailed: [ChatMessage] = []
+    /// Times a failed message is sent again from the start when its station is heard (more for friends).
+    public static let MAX_CYCLES = 3, FRIEND_MAX_CYCLES = 10
     /// Stations that have sent us a long message (over 67 characters): they get long ones back in "auto" mode.
     public private(set) var longPeers: Set<String> = []
 
@@ -250,8 +278,10 @@ public struct MessageBook: Codable, Equatable, Sendable {
     /// nothing is used up either). [jitter] adds a little randomness to the waits.
     /// [canSendRF]: the radio is up, for RF group posts. RF group posts go out twice, a minute apart, to get past a
     /// collision; bulletins once.
-    public mutating func due(now: Date, canSend: Bool, via: String, canSendRF: Bool = false,
+    /// [isFriend]: messages to friends that run out of tries wait (state .waiting) instead of failing.
+    public mutating func due(now: Date, canSend: Bool, via: String, canSendRF: Bool = false, isFriend: (String) -> Bool = { _ in false },
                              jitter: () -> TimeInterval = { Double.random(in: 0..<5) }) -> [Transmission] {
+        justFailed = []
         var busy = Set<String>()
         var out: [Transmission] = []
         let order = messages.indices.filter { messages[$0].pending }.sorted { messages[$0].time < messages[$1].time }
@@ -260,7 +290,12 @@ public struct MessageBook: Codable, Equatable, Sendable {
             let (to, text) = Self.wire(m)
             if m.msgId != nil && !busy.insert(to).inserted { continue }
             if let n = m.nextTry, n > now { continue }
-            if m.tries >= maxTries { messages[i].state = .failed; messages[i].nextTry = nil; continue }
+            if m.tries >= maxTries {
+                messages[i].state = isFriend(to) ? .waiting : .failed
+                messages[i].nextTry = nil
+                justFailed.append(messages[i])
+                continue
+            }
             let rfGroup = m.peer.hasPrefix(Room.RF_GROUP)
             guard rfGroup ? canSendRF : canSend else { continue }
             out.append(Transmission(messageId: m.id, info: Aprs.messageInfo(to: to, text: text, id: m.msgId), rfOnly: rfGroup))
@@ -275,6 +310,23 @@ public struct MessageBook: Codable, Equatable, Sendable {
             if m.state == .queued { messages[i].state = .sent }
             let wait = min(retryStep * Double(messages[i].tries), 300) + jitter()
             messages[i].nextTry = now.addingTimeInterval(wait)
+        }
+        return out
+    }
+
+    /// [call] was heard: messages to it that are waiting (and failed ones, with [retryFailed]) from the last two
+    /// weeks go again from the start, a limited number of times. Returns the texts re-sent.
+    @discardableResult
+    public mutating func heard(_ call: String, now: Date, isFriend: Bool, retryFailed: Bool) -> [String] {
+        let call = call.uppercased()
+        let max = isFriend ? Self.FRIEND_MAX_CYCLES : Self.MAX_CYCLES
+        var out: [String] = []
+        for i in messages.indices {
+            let m = messages[i]
+            guard m.outgoing, m.state == .waiting || (retryFailed && m.state == .failed), Self.wire(m).to == call,
+                  m.cycles < max, now.timeIntervalSince(m.time) < 14 * 24 * 3600 else { continue }
+            messages[i].state = .queued; messages[i].tries = 0; messages[i].nextTry = nil; messages[i].cycles += 1
+            out.append(m.text)
         }
         return out
     }

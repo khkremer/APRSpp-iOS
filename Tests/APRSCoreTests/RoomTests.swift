@@ -92,3 +92,39 @@ struct ServicesTests {
         #expect(Service.named("wxbot")?.name == "Weather forecast")
     }
 }
+
+struct FriendsAndTacticalTests {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func friendMessagesWaitAndGoWhenHeard() {
+        var b = MessageBook()
+        b.maxTries = 1
+        b.send(to: "N4XYZ-9", text: "hi", now: t0)
+        b.send(to: "K1ABC", text: "yo", now: t0)
+        _ = b.due(now: t0, canSend: true, via: "RF", isFriend: { $0.hasPrefix("N4XYZ") }, jitter: { 0 })
+        _ = b.due(now: t0 + 400, canSend: true, via: "RF", isFriend: { $0.hasPrefix("N4XYZ") }, jitter: { 0 })
+        #expect(b.messages.map(\.state) == [.waiting, .failed])
+        #expect(b.justFailed.count == 2)
+        // Heard again: the waiting one goes; the failed one only with retryFailed.
+        #expect(b.heard("N4XYZ-9", now: t0 + 500, isFriend: true, retryFailed: false) == ["hi"])
+        #expect(b.heard("K1ABC", now: t0 + 500, isFriend: false, retryFailed: false).isEmpty)
+        #expect(b.heard("K1ABC", now: t0 + 500, isFriend: false, retryFailed: true) == ["yo"])
+        #expect(b.messages.map(\.state) == [.queued, .queued])
+        #expect(b.messages[0].cycles == 1)
+    }
+
+    @Test func oldMessagesStillLoad() throws {
+        let old = #"{"messages":[{"id":"6F1A3B0C-0000-4000-8000-000000000001","peer":"N0CALL","outgoing":true,"text":"hi","state":"sent","time":800000000,"tries":1,"read":true,"via":"APRS-IS"}],"counter":1}"#
+        let b = try JSONDecoder().decode(MessageBook.self, from: Data(old.utf8))
+        #expect(b.messages.first?.cycles == 0)
+        #expect(b.messages.first?.state == .sent)
+    }
+
+    @Test func tactical() {
+        let names = ["KK4ABC-9": "Shelter 3", "N0CALL": "Net control; main"]
+        let msgs = Tactical.messages(names)
+        #expect(msgs == ["KK4ABC-9=Shelter 3;N0CALL=Net control, main"])
+        #expect(Tactical.parse(msgs[0]) == ["KK4ABC-9": "Shelter 3", "N0CALL": "Net control, main"])
+        #expect(Tactical.parse("NOT A CALL=x;=y;K1ABC=").isEmpty)
+    }
+}

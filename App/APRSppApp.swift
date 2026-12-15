@@ -56,6 +56,14 @@ struct ContentView: View {
             SettingsScreen()
                 .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
+        .alert("Use these tactical names?", isPresented: Binding(get: { engine.tacticalOffer != nil }, set: { if !$0 { engine.answerTacticalOffer(false) } })) {
+            Button("Use them") { engine.answerTacticalOffer(true) }
+            Button("No", role: .cancel) { engine.answerTacticalOffer(false) }
+        } message: {
+            if let o = engine.tacticalOffer {
+                Text("\(o.from) shared: " + o.names.sorted { $0.key < $1.key }.map { "\($0.value) = \($0.key)" }.joined(separator: ", "))
+            }
+        }
         .onChange(of: engine.showPeer) { _, peer in
             guard let peer else { return }
             openMessages(peer)

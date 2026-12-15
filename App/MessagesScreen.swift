@@ -28,6 +28,7 @@ struct MessagesScreen: View {
             .navigationDestination(for: String.self) { key in
                 switch key {
                 case GroupsScreen.key: GroupsScreen(open: { path.append($0) })
+                case FriendsScreen.key: FriendsScreen(open: { path.append($0) })
                 case MessageScreens.services: ServicesScreen(open: open)
                 case MessageScreens.nets: NetsScreen(open: open)
                 case MessageScreens.spot: SpotScreen(open: open)
@@ -37,6 +38,7 @@ struct MessagesScreen: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        Button("Friends", systemImage: "star") { path.append(FriendsScreen.key) }
                         Button("Groups & bulletins", systemImage: "person.3") { path.append(GroupsScreen.key) }
                         Button("Services", systemImage: "server.rack") { path.append(MessageScreens.services) }
                         Button("Nets", systemImage: "point.3.connected.trianglepath.dotted") { path.append(MessageScreens.nets) }
@@ -74,7 +76,7 @@ struct MessagesScreen: View {
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text(Room.title(peer)).font(.headline)
+                    Text(Room.isRoom(peer) ? Room.title(peer) : engine.show(peer)).font(.headline)
                     if engine.config.muted.contains(peer) { Image(systemName: "bell.slash").font(.caption).foregroundStyle(.secondary) }
                 }
                 if let last {
@@ -226,7 +228,7 @@ private struct Bubble: View {
             }
             .contextMenu {
                 Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.text }
-                if m.outgoing && [.failed, .stopped, .rejected].contains(m.state) {
+                if m.outgoing && [.failed, .waiting, .stopped, .rejected].contains(m.state) {
                     Button("Send again", systemImage: "arrow.clockwise") { engine.retryMessage(m.id) }
                 }
                 if m.pending {
@@ -247,6 +249,7 @@ private struct Bubble: View {
         case .delivered: return "\(t) · delivered ✓"
         case .rejected: return "\(t) · rejected"
         case .failed: return "\(t) · not delivered (hold to send again)"
+        case .waiting: return "\(t) · not delivered yet: goes again when they're heard"
         case .stopped: return "\(t) · stopped"
         case .posted: return "\(t) · sent"
         case .received: return t

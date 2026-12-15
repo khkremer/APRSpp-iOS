@@ -34,6 +34,18 @@ struct Config: Codable, Equatable {
     var muted: [String] = []
     var blocked: [String] = []
 
+    /// Emergency: Mic-E emergency beacons every minute.
+    var emergency = false
+    /// Messages that failed go again when their station is heard (to friends they always wait).
+    var retryWhenHeard = true
+    /// Alert when a friend comes back on the air after [friendGapMin] minutes of silence.
+    var friendAlerts = true
+    var friendGapMin = 120
+    /// Friends' alert distance in miles, by friend callsign.
+    var proximity: [String: Int] = [:]
+    /// Tactical names by callsign ("KK4ABC-9" → "Shelter 3").
+    var tactical: [String: String] = [:]
+
     /// QRX: fetch waiting messages when QRX says there are some.
     var qrxAutoPull = false
     /// MAIL: add APMAIL to the beacon comment so MAIL delivers stored messages when it hears us.
@@ -80,6 +92,12 @@ struct Config: Codable, Equatable {
         keepRunning = v(.keepRunning, d.keepRunning)
         longMessages = v(.longMessages, d.longMessages)
         qrxAutoPull = v(.qrxAutoPull, d.qrxAutoPull)
+        emergency = v(.emergency, d.emergency)
+        retryWhenHeard = v(.retryWhenHeard, d.retryWhenHeard)
+        friendAlerts = v(.friendAlerts, d.friendAlerts)
+        friendGapMin = v(.friendGapMin, d.friendGapMin)
+        proximity = v(.proximity, d.proximity)
+        tactical = v(.tactical, d.tactical)
         mailAuto = v(.mailAuto, d.mailAuto)
         templates = v(.templates, d.templates)
         rfGroups = v(.rfGroups, d.rfGroups)

@@ -12,6 +12,12 @@ struct MapScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             LinkStatusBar()
+            if engine.config.emergency {
+                Button { engine.setEmergency(false) } label: {
+                    Text("🚨 EMERGENCY beacons every minute · tap to end").font(.caption.bold()).frame(maxWidth: .infinity).padding(6)
+                }
+                .background(.red).foregroundStyle(.white)
+            }
             Map(position: $camera) {
                 UserAnnotation()
                 ForEach(Array(engine.stations.values)) { s in
@@ -58,8 +64,11 @@ struct MapScreen: View {
 }
 
 struct StationSheet: View {
+    @Environment(Engine.self) private var engine
     let station: Station
     var message: (String) -> Void
+    @State private var tactical = ""
+    @State private var asked = false
 
     var body: some View {
         NavigationStack {
@@ -75,12 +84,31 @@ struct StationSheet: View {
                     if !station.path.isEmpty { LabeledContent("Path", value: station.path) }
                 }
                 if !station.isObject && Aprs.isValidCall(station.id) {
+                    let call = station.id.uppercased()
+                    let friend = engine.friendFor(call)
                     Section {
-                        Button("Send a message", systemImage: "bubble.left") { message(station.id.uppercased()) }
+                        Button("Send a message", systemImage: "bubble.left") { message(call) }
+                        Button(asked ? "Asked: its position comes back as a beacon" : "Ask for its position now", systemImage: "location.magnifyingglass") {
+                            engine.askPosition(call); asked = true
+                        }
+                        .disabled(asked || !engine.canSend)
+                        Toggle(isOn: Binding(get: { friend != nil }, set: { engine.setFriend(call, $0) })) {
+                            Label(friend.map { "Friend (\($0.call))" } ?? "Friend", systemImage: "star")
+                        }
+                        if let f = friend {
+                            Picker("Alert when within", selection: Binding(get: { engine.config.proximity[f.call] }, set: { engine.setProximity(f.call, miles: $0) })) {
+                                Text("Off").tag(Int?.none)
+                                ForEach([1, 2, 5, 10, 25], id: \.self) { Text("\($0) mi").tag(Int?.some($0)) }
+                            }
+                        }
+                        TextField("Tactical name (e.g. Shelter 3)", text: $tactical)
+                            .onSubmit { engine.setTactical(call, tactical) }
                     }
                 }
             }
-            .navigationTitle("\(station.emoji)  \(station.id)")
+            .onAppear { tactical = engine.config.tactical[station.id.uppercased()] ?? "" }
+            .onDisappear { if !station.isObject { engine.setTactical(station.id, tactical) } }
+            .navigationTitle("\(station.emoji)  \(engine.show(station.id))")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

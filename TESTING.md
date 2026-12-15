@@ -81,3 +81,17 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Spot yourself: POTA test spot (Test only on) gets APSPOT's answer
 - [ ] Nets: #APRSThursday opens the HOTG group room with "hello from <grid>"
 - [ ] Templates button (left of the text box): built-in and your own templates (Edit my templates)
+
+## Friends, tactical names, emergency
+- [ ] Add a friend (☰ → Friends → +): base call follows all SSIDs; "only this callsign" follows one
+- [ ] Friend list shows on-air dot, last heard, how (radio/internet), distance
+- [ ] Friends are followed over APRS-IS wherever they are (b/ filter): a distant friend appears
+- [ ] "Friend on the air" notification after the silence time (Settings → Friends); bell off silences one friend
+- [ ] Proximity: "Friend nearby" when a friend comes within the chosen miles (once, re-armed after they leave)
+- [ ] Station page: Friend switch, "Ask for its position now" (sends ?APRSP; their beacon arrives)
+- [ ] Message to a friend that runs out of tries: "goes again when they're heard", and it does
+- [ ] Failed message to a non-friend: notification; re-sent when heard (Settings → Messages switch)
+- [ ] Tactical name on a station's page: shows on the map page title, in Messages and notifications
+- [ ] Settings → Friends → Tactical names → Share: TACTICAL message goes out; another APRS++ offers to use them
+- [ ] Emergency (Settings): confirmation, red banner on the map, Mic-E EMERGENCY beacons each minute (check aprs.fi); tap the banner to end → a normal beacon
+- [ ] Another station's emergency beacon: "🚨 Emergency" notification (at most every 10 minutes per station)
