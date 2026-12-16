@@ -7,7 +7,7 @@ Each App Store Connect field allows 4,000 characters; these are well under.
 
 Internal testing (you and up to 100 team members; no review):
 1. App Store Connect → Apps → + → New App: iOS, name "APRS++ for iOS", language English (U.S.), bundle ID
-   radio.k5khk.aprspp, SKU aprspp-ios, full access. Then Pricing and Availability → untick China mainland (done
+   radio.k5khk.aprspp, SKU APRSpp, full access. Then Pricing and Availability → untick China mainland (done
    2026-12-16): it needs a Security Assessment and an AIGC declaration filed in China, not practical for this app.
 2. Xcode: scheme APRSpp, destination "Any iOS Device (arm64)", Product → Archive. In the Organizer: Distribute App →
    App Store Connect → Upload (automatic signing makes the distribution certificate and profiles).
