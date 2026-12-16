@@ -162,3 +162,12 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Settings → Diagnostics report → Memory: one line a minute, "bg" lines show "map 0" and memory stays roughly level (a few hundred MB)
 - [ ] A station beaconing every few seconds: its trail keeps no more than one point every 15 s (at most 2,000)
 - [ ] Map still updates normally when brought back to the screen (stations, trails, your position)
+
+## TestFlight build (0.1.0 (1), internal)
+- [x] Uploaded, processed, installed with the TestFlight app (2026-12-16)
+- [ ] Settings, friends, messages and history from the Xcode build are still there
+- [ ] Widget shows radio/internet state and the last message (App Group works with distribution signing)
+- [ ] Radio connects over Bluetooth; reconnects after the radio is switched off and on
+- [ ] Background: with Keep running on, messages still arrive and notify with the screen off
+- [ ] Settings → Diagnostics report shows version 0.1.0 and the Memory section
+- [ ] TestFlight feedback: take a screenshot in the app → Share Beta Feedback reaches App Store Connect (TestFlight → Feedback)
