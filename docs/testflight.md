@@ -6,7 +6,9 @@ Each App Store Connect field allows 4,000 characters; these are well under.
 Before the first external build:
 - Make the GitHub repository public and add its link to the About screen (N4MAH's permission requires the source
   to stay available under the GPL; see `NOTICE`).
-- Put the privacy policy and the user guide online and enter their URLs below.
+- Put the privacy policy and the user guide online and enter their URLs below. The pages are in `docs/site/`
+  (same style as the QuiskRemote pages at khk.net/apps/); upload the whole folder, for example to
+  khk.net/apps/aprspp/. Their contact address is aprspp@khk.net.
 - Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload, then `xcodegen generate`.
 
 ---
