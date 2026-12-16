@@ -1,0 +1,8 @@
+# Deployed as khk.net/apps/aprspp/.htaccess by tools/update_web.sh.
+# The parent /apps/.htaccess (QuiskRemote) sets DirectoryIndex to the QuiskRemote guide;
+# this overrides it so /apps/aprspp/ opens the APRS++ user guide.
+
+# No automatic folder listings in /apps/aprspp/ or below (images/).
+Options -Indexes
+
+DirectoryIndex index.html
