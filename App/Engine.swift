@@ -181,7 +181,7 @@ final class Engine {
     @ObservationIgnored private var memWarned = false
 
     static let maxPackets = 3000
-    static let maxTrackPoints = 2000
+    nonisolated static let maxTrackPoints = 2000
     static let trackMinGap: TimeInterval = 15
     static let software = "APRSpp-iOS"
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
