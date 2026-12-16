@@ -861,6 +861,7 @@ final class Engine {
         out.append("Digipeater: \(c.digipeater)" + (c.digipeater != "off" ? " · relayed \(relayCount)" : ""))
         out.append("Messages: \(book.messages.count) stored, \(book.messages.filter(\.pending).count) being sent · retries every \(c.retryStepS) s, \(c.maxTries) copies")
         if !WidgetSnapshot.available { out.append("Widget: not working — this build isn't signed with the App Group (Signing & Capabilities in Xcode)") }
+        else { out.append("Widget: \(WidgetSnapshot.fileInfo) · \(widgetReloads) updates" + (widgetError.map { " · WRITE FAILED: \($0)" } ?? "")) }
         out.append("Stations: \(stations.count) · friends \(friends.count) · objects \(objects.count)")
         if let i = radioInfo {
             out.append("")
@@ -897,6 +898,9 @@ final class Engine {
     // MARK: - Widget
 
     private var lastWidget: Data?
+    /// The last widget write: nil when it worked, otherwise why it failed.
+    @ObservationIgnored private var widgetError: String?
+    @ObservationIgnored private var widgetReloads = 0
     /// The widget's emergency button: show the confirmation.
     var askEmergency = false
 
@@ -917,7 +921,9 @@ final class Engine {
         guard let d = try? JSONEncoder().encode(s), d != lastWidget else { return }
         lastWidget = d
         s.updated = now
-        s.save()
+        widgetError = s.save()
+        if widgetError != nil { lastWidget = nil }   // try again next time
+        widgetReloads += 1
         WidgetCenter.shared.reloadAllTimelines()
     }
 

@@ -29,8 +29,24 @@ struct WidgetSnapshot: Codable {
         return s
     }
 
-    func save() {
-        guard let u = Self.url, let d = try? JSONEncoder().encode(self) else { return }
-        try? d.write(to: u, options: .atomic)
+    /// Writes the snapshot; returns why it failed (shown in the Diagnostics report), nil when written.
+    @discardableResult
+    func save() -> String? {
+        guard let u = Self.url else { return "no App Group container" }
+        do {
+            try JSONEncoder().encode(self).write(to: u, options: .atomic)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// For the Diagnostics report: where the file is, and when it was last written (the time stored in it).
+    static var fileInfo: String {
+        guard let u = url else { return "no App Group container" }
+        let where_ = u.deletingLastPathComponent().lastPathComponent + "/widget.json"
+        guard let d = try? Data(contentsOf: u) else { return where_ + " MISSING" }
+        guard let s = try? JSONDecoder().decode(WidgetSnapshot.self, from: d) else { return where_ + " unreadable" }
+        return where_ + " written " + s.updated.formatted(date: .omitted, time: .standard)
     }
 }
