@@ -597,6 +597,26 @@ final class Engine {
     }
 
     /// Which links our packets go out on, by the routing setting and what's connected ("RF", "IS").
+    /// Why nothing can go out right now (no link to send on), in words that say what to check.
+    var notSendingWhy: String {
+        let isWhy: String
+        switch isState {
+        case .off: isWhy = config.aprsIs ? "APRS-IS isn't connected" : "APRS-IS is turned off (Settings → APRS-IS)"
+        case .connecting, .connected(nil): isWhy = "APRS-IS is still logging in: try again in a few seconds"
+        case .connected(false):
+            isWhy = Aprs.isValidCall(config.callsign)
+                ? "the APRS-IS server didn't verify \(myCall), so the link is receive-only (Settings → Log shows its answer)"
+                : "APRS-IS is receive-only without a valid callsign (Settings → Station)"
+        case .connected(true): isWhy = "APRS-IS is connected"
+        case .failed(let why): isWhy = "APRS-IS isn't connected (\(why))"
+        }
+        switch config.routing {
+        case "rf": return "Sending is set to the radio only (Settings → Radio → Send on), and no radio is connected."
+        case "is": return "Sending is set to APRS-IS only, and " + isWhy + "."
+        default: return "No radio is connected, and " + isWhy + "."
+        }
+    }
+
     private func txLinks() -> [String] {
         let rf = radioUp, inet = isVerified
         switch config.routing {
@@ -1234,7 +1254,7 @@ final class Engine {
     func beaconNow() -> String? {
         guard canSend else { return "Set your callsign and turn on sending in Settings first." }
         guard let loc = myPosition else { return "No location yet." }
-        guard !txLinks().isEmpty else { return "Not connected: no radio, and no verified APRS-IS login." }
+        guard !txLinks().isEmpty else { return notSendingWhy }
         let course = loc.movingCourse.map { Int($0) }
         let b = Beacon.build(
             lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
