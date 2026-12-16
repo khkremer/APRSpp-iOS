@@ -28,6 +28,11 @@ struct MapScreen: View {
             MapReader { proxy in
             Map(position: $camera) {
                 UserAnnotation()
+                // Off screen, the map draws nothing: redrawing every station and trail on each packet while the app
+                // runs in the background (CarPlay, other apps) is the suspect for the memory kill of 2026-12-16.
+                let onScreen = engine.appActive
+                let _ = RenderCount.count(onScreen)
+                if onScreen {
                 if trails {
                     ForEach(Array(engine.tracks.filter { $0.value.count > 1 && shown($0.key) }), id: \.key) { _, pts in
                         MapPolyline(coordinates: pts.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) })
@@ -62,6 +67,7 @@ struct MapScreen: View {
                 }
                 if engine.config.positionSource == "map", let lat = engine.config.fixedLat, let lon = engine.config.fixedLon {
                     Marker("My set location", systemImage: "mappin", coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)).tint(.purple)
+                }
                 }
             }
             // Long-press: set my location here, or place an object.

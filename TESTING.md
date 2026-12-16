@@ -156,3 +156,9 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Phone lying still on a desk with smart beaconing on: no beacons more often than the "Stopped" rate (GPS jitter no longer counts as walking); walking off starts faster beacons
 - [ ] Two messages in a row to the same person go out at once (both "sent", each with its own retries); two Winlink commands still go one after the other
 - [ ] Choose radio → Show all Bluetooth devices: list in A–Z order with radios first; the search box filters by name
+
+## Memory (iOS killed the app at 3.5 GB on 2026-12-16, in the background during CarPlay)
+- [ ] Drive with the app in the background (CarPlay or another app in front) for an hour or more: no kill; `tools/crashlogs.sh` shows no "KILLED" line for APRSpp
+- [ ] Settings → Diagnostics report → Memory: one line a minute, "bg" lines show "map 0" and memory stays roughly level (a few hundred MB)
+- [ ] A station beaconing every few seconds: its trail keeps no more than one point every 15 s (at most 2,000)
+- [ ] Map still updates normally when brought back to the screen (stations, trails, your position)

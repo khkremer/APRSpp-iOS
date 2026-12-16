@@ -174,7 +174,15 @@ final class Engine {
     private var ticker: Task<Void, Never>?
     private var started = false
 
+    /// The app is on screen (scene active); set by the app. For the memory log, and the map draws nothing while false.
+    var appActive = true
+    @ObservationIgnored private var locationCount = 0
+    @ObservationIgnored private var memLast = (mb: 0, loc: 0, rf: 0, inet: 0, map: 0, mapBg: 0)
+    @ObservationIgnored private var memWarned = false
+
     static let maxPackets = 3000
+    static let maxTrackPoints = 2000
+    static let trackMinGap: TimeInterval = 15
     static let software = "APRSpp-iOS"
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
@@ -199,6 +207,7 @@ final class Engine {
         location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
             guard let self else { return }
+            self.locationCount += 1
             // The spot set on the map wins; the radio's GPS, when it's the source and has a fresh fix, too.
             guard self.config.positionSource == "phone" || (self.config.positionSource == "radio" && !self.radioFixFresh) else { return }
             self.updateFilter()
@@ -237,7 +246,7 @@ final class Engine {
                 n += 1
                 self.pump()
                 if n % 60 == 0 { self.saveHistory() }
-                if n % 5 == 0 { self.updateWidget() }
+                if n % 5 == 0 { self.updateWidget(); self.memoryCheck(minute: n % 60 == 0) }
                 if n % 15 == 0 { self.checkTimedBeacon(); self.objectTick() }
                 // The server sends a comment line every 20 s or so; silence for much longer means the link is
                 // dead (the app was suspended, or the network changed under it).
@@ -653,11 +662,23 @@ final class Engine {
     }
 
     /// Sends what the message queue says is due (every second).
+    /// Changes the message book on a copy and stores it only if something changed. Any write to [book], even of the
+    /// same value, makes every view that shows messages redraw, and with them the whole tab view and the map. The
+    /// pump runs every second and heardFrom on every packet, so writing unconditionally redrew the map that often,
+    /// in the background too (suspect for the memory kill of 2026-12-16).
+    @discardableResult
+    private func changeBook<T>(_ change: (inout MessageBook) -> T) -> T {
+        var b = book
+        let result = change(&b)
+        if b != book { book = b }
+        return result
+    }
+
     private func pump() {
         let before = book
         let links = txLinks()
-        let tx = book.due(now: Date(), canSend: canSend && !links.isEmpty, via: links.map { $0 == "RF" ? "RF" : "APRS-IS" }.joined(separator: "+"),
-                           canSendRF: canSend && radioUp, isFriend: { [friends] c in friends.contains { $0.matches(c) } })
+        let tx = changeBook { $0.due(now: Date(), canSend: canSend && !links.isEmpty, via: links.map { $0 == "RF" ? "RF" : "APRS-IS" }.joined(separator: "+"),
+                                     canSendRF: canSend && radioUp, isFriend: { [friends] c in friends.contains { $0.matches(c) } }) }
         for m in book.justFailed {
             let to = MessageBook.wire(m).to
             alert(title: "Not delivered to \(show(to))",
@@ -865,6 +886,9 @@ final class Engine {
             if i.settings?.noiseSuppression == true { out.append("⚠️ Noise suppression is on: it can distort packet tones. Try it off.") }
         }
         out.append("")
+        out.append("== Memory (now \(MemoryLog.footprintMB()) MB; one line a minute) ==")
+        out.append(contentsOf: MemoryLog.tail(20))
+        out.append("")
         out.append("== Recent notes ==")
         out.append(contentsOf: log.prefix(12).reversed())
         diag = out
@@ -1040,7 +1064,7 @@ final class Engine {
     private func heardFrom(_ call: String, via: String) {
         let now = Date()
         let f = friendFor(call)
-        let again = book.heard(call, now: now, isFriend: f != nil, retryFailed: config.retryWhenHeard)
+        let again = changeBook { $0.heard(call, now: now, isFriend: f != nil, retryFailed: config.retryWhenHeard) }
         if !again.isEmpty {
             for t in again { note("\(call) heard again: re-sending \"\(t.prefix(30))\"") }
             book.save()
@@ -1351,11 +1375,15 @@ final class Engine {
                 courseDeg: p.symbol == "_" ? nil : p.courseDeg, speedKnots: p.symbol == "_" ? nil : p.speedKnots,
                 lastHeard: now, via: mergeVia(old, via, now), path: pkt.frame.path.joined(separator: ","), isObject: p.objectName != nil
             )
-            // A track point when the station has moved (about 20 m) or every 10 minutes.
+            // A track point when the station has moved (about 20 m) or every 10 minutes. iOS port: at most one
+            // every 15 s and the newest 2,000 per station. A tracker beaconing every second (KC4QLP-9, 2026-12-15)
+            // otherwise leaves thousands of points, and the map redraws them all on every packet.
             let last = tracks[name]?.last
-            if last.map({ CLLocation(latitude: $0.lat, longitude: $0.lon).distance(from: CLLocation(latitude: p.lat, longitude: p.lon)) > 20
-                          || now.timeIntervalSince($0.time) > 600 }) ?? true {
+            if last.map({ now.timeIntervalSince($0.time) >= Self.trackMinGap
+                          && (CLLocation(latitude: $0.lat, longitude: $0.lon).distance(from: CLLocation(latitude: p.lat, longitude: p.lon)) > 20
+                              || now.timeIntervalSince($0.time) > 600) }) ?? true {
                 tracks[name, default: []].append(TrackPoint(lat: p.lat, lon: p.lon, time: now))
+                if let c = tracks[name]?.count, c > Self.maxTrackPoints { tracks[name]?.removeFirst(c - Self.maxTrackPoints) }
             }
             historyDirty = true
         case .status(let text):
@@ -1426,6 +1454,28 @@ final class Engine {
         historyDirty = true
         packets.insert(e, at: 0)
         if packets.count > Self.maxPackets { packets.removeLast(packets.count - Self.maxPackets) }
+    }
+
+    /// Every 5 s: writes a memory log line each minute, and straight away when memory has grown 150 MB since the
+    /// last line (to catch a climb before iOS kills the app).
+    private func memoryCheck(minute: Bool) {
+        let mb = MemoryLog.footprintMB()
+        let climbing = mb > memLast.mb + 150
+        guard minute || climbing else { return }
+        let trackPoints = tracks.values.reduce(0) { $0 + $1.count }
+        let longest = tracks.max { $0.value.count < $1.value.count }
+        let line = "\(appActive ? "fg" : "bg")  mem \(mb) MB  threads \(MemoryLog.threadCount())  regions \(MemoryLog.regionCount())"
+            + "  since last: loc \(locationCount - memLast.loc) rf \(rfHeard - memLast.rf) inet \(isHeard - memLast.inet)"
+            + " map \(RenderCount.map - memLast.map) (bg \(RenderCount.mapInBackground - memLast.mapBg))"
+            + "  stations \(stations.count) trackpts \(trackPoints)" + (longest.map { " (most \($0.value.count) \($0.key))" } ?? "")
+            + "  packets \(packets.count) log \(log.count) msgs \(book.messages.count)"
+            + "  inet \(isState.label) radio \(radioState.label)" + (climbing && !minute ? "  CLIMBING" : "")
+        MemoryLog.write(line)
+        memLast = (mb, locationCount, rfHeard, isHeard, RenderCount.map, RenderCount.mapInBackground)
+        if mb > 1000 && !memWarned {
+            memWarned = true
+            note("Memory use is high (\(mb) MB). Please send the Diagnostics report (Settings).")
+        }
     }
 
     private func note(_ text: String) {
