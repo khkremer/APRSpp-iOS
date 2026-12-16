@@ -161,15 +161,20 @@ struct RadioPicker: View {
     @Environment(Engine.self) private var engine
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
+    @State private var find = ""
 
     var body: some View {
-        let all = engine.bluetooth.found.values.sorted { ($0.relevant ? 0 : 1, -($0.rssi ?? 0)) < ($1.relevant ? 0 : 1, -($1.rssi ?? 0)) }
+        // Radios and TNCs first, each group A to Z (a steady order while the scan goes on).
+        let all = engine.bluetooth.found.values.sorted { ($0.relevant ? 0 : 1, $0.name.lowercased()) < ($1.relevant ? 0 : 1, $1.name.lowercased()) }
         let devices = showAll ? all : all.filter(\.relevant)
+        let q = find.trimmingCharacters(in: .whitespaces)
+        let shown = q.isEmpty ? devices : devices.filter { $0.name.localizedCaseInsensitiveContains(q) }
         List {
             Section {
-                ForEach(devices) { d in
+                ForEach(shown) { d in
                     Button { choose(d) } label: { row(d) }
                 }
+                if !devices.isEmpty && shown.isEmpty { Text("No device matches \"\(q)\".").foregroundStyle(.secondary) }
             } footer: {
                 Text("Turn the radio's Bluetooth on (or put the TNC in range). Radios are recognised by their Bluetooth service or model name (UV-PRO, GA-5WB, VR-N76…); KISS TNCs by the KISS service.")
             }
@@ -190,6 +195,7 @@ struct RadioPicker: View {
             }
         }
         .navigationTitle("Choose radio")
+        .searchable(text: $find, prompt: "Search \(devices.count) devices")
         .onAppear { engine.bluetooth.startScan() }
         .onDisappear { engine.bluetooth.stopScan() }
     }

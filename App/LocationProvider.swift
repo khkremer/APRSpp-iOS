@@ -9,6 +9,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     var onUpdate: ((CLLocation) -> Void)?
     private var fast = false
+    private var still = StillFilter()
     /// Held while the app should keep running in the background (blue location pill in the status bar).
     private var session: CLBackgroundActivitySession?
     private(set) var background = false
@@ -45,8 +46,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let loc = locations.last else { return }
+        guard let raw = locations.last else { return }
         Task { @MainActor in
+            let loc = self.still.filter(raw)
             self.last = loc
             self.onUpdate?(loc)
         }
@@ -61,6 +63,27 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+}
+
+/// Standing still: GPS reports a little "speed" from position jitter while the phone sits on a desk, which smart
+/// beaconing took for walking. Until we've moved clearly outside the error circle around where we stopped, speed
+/// counts as zero; once moving, we stay moving until we've been inside one circle for a minute. (APRS++ 1.0.7.)
+struct StillFilter {
+    private var anchor: CLLocation?
+    private var moving = false
+
+    mutating func filter(_ loc: CLLocation) -> CLLocation {
+        let radius = max(25, 2 * (loc.horizontalAccuracy >= 0 ? loc.horizontalAccuracy : 20))
+        if anchor.map({ $0.distance(from: loc) > radius }) ?? true {
+            if anchor != nil { moving = true }
+            anchor = loc
+            return loc
+        }
+        if moving, let a = anchor, loc.timestamp.timeIntervalSince(a.timestamp) < 60 { return loc }
+        moving = false
+        return CLLocation(coordinate: loc.coordinate, altitude: loc.altitude, horizontalAccuracy: loc.horizontalAccuracy,
+                          verticalAccuracy: loc.verticalAccuracy, course: -1, speed: 0, timestamp: loc.timestamp)
+    }
 }
 
 extension CLLocation {

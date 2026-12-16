@@ -62,21 +62,29 @@ struct MessageBookTests {
         #expect(b.due(now: now, canSend: true, via: "").count == 1)
     }
 
-    @Test func oneInFlightPerStationInOrder() {
+    @Test func oneInFlightPerServiceInOrder() {
         var b = MessageBook()
         let long = (1...30).map { "word\($0)" }.joined(separator: " ")
-        let parts = b.send(to: "N0CALL", text: long, now: t0)
+        let parts = b.send(to: "EMAIL-2", text: long, now: t0)
         #expect(parts.count > 1)
         b.send(to: "W1AW", text: "other", now: t0)
         let tx = b.due(now: t0, canSend: true, via: "", jitter: { 0 })
-        // The first part to N0CALL and the message to W1AW; the second part waits for the first's ack.
+        // The first part to the service and the message to W1AW; the second part waits for the first's ack.
         #expect(tx.count == 2)
-        #expect(tx[0].info.hasPrefix(":N0CALL   :word1 "))
+        #expect(tx[0].info.hasPrefix(":EMAIL-2  :word1 "))
         #expect(tx[0].info.hasSuffix("(1/\(parts.count)){1"))
-        b.ack(from: "N0CALL", id: "1")
+        b.ack(from: "EMAIL-2", id: "1")
         let next = b.due(now: t0 + 1, canSend: true, via: "", jitter: { 0 })
         #expect(next.count == 1)
         #expect(next[0].info.contains("(2/\(parts.count))"))
+    }
+
+    @Test func partsToAPersonGoTogether() {
+        var b = MessageBook()
+        let long = (1...30).map { "word\($0)" }.joined(separator: " ")
+        let parts = b.send(to: "N0CALL", text: long, now: t0)
+        // Since APRS++ 1.0.8 a person's messages don't wait for each other's acks.
+        #expect(b.due(now: t0, canSend: true, via: "", jitter: { 0 }).count == parts.count)
     }
 
     @Test func nothingUsedUpWhileOffline() {

@@ -19,8 +19,16 @@ struct Config: Codable, Equatable {
     /// "off", "fixed" or "smart".
     var beaconMode = "off"
     var beaconMinutes = 10
-    /// Smart beaconing preset: "car", "bike" or "walk".
+    /// Smart beaconing preset: "car", "bike", "walk" or "custom".
     var smartPreset = "car"
+    /// Custom smart beaconing (mph and seconds); the turn settings come from the preset it was started from ([sbBase]).
+    var sbFastSpeed = 60.0
+    var sbFastRate = 90
+    var sbSlowSpeed = 5.0
+    var sbSlowRate = 1800
+    var sbBase = "car"
+    /// "auto" (the phone's region), "imperial" or "metric".
+    var units = "auto"
     /// Answer "?APRSP" position queries with a beacon.
     var answerQueries = true
 
@@ -59,7 +67,7 @@ struct Config: Codable, Equatable {
     /// Alert when a friend comes back on the air after [friendGapMin] minutes of silence.
     var friendAlerts = true
     var friendGapMin = 120
-    /// Friends' alert distance in miles, by friend callsign.
+    /// Friends' alert distance in metres, by friend callsign (saved as "proximityM"; before 1.0.7, miles as "proximity").
     var proximity: [String: Int] = [:]
     /// Tactical names by callsign ("KK4ABC-9" → "Shelter 3").
     var tactical: [String: String] = [:]
@@ -113,6 +121,12 @@ struct Config: Codable, Equatable {
         beaconMode = v(.beaconMode, d.beaconMode)
         beaconMinutes = v(.beaconMinutes, d.beaconMinutes)
         smartPreset = v(.smartPreset, d.smartPreset)
+        sbFastSpeed = v(.sbFastSpeed, d.sbFastSpeed)
+        sbFastRate = v(.sbFastRate, d.sbFastRate)
+        sbSlowSpeed = v(.sbSlowSpeed, d.sbSlowSpeed)
+        sbSlowRate = v(.sbSlowRate, d.sbSlowRate)
+        sbBase = v(.sbBase, d.sbBase)
+        units = v(.units, d.units)
         answerQueries = v(.answerQueries, d.answerQueries)
         keepRunning = v(.keepRunning, d.keepRunning)
         longMessages = v(.longMessages, d.longMessages)
@@ -130,7 +144,12 @@ struct Config: Codable, Equatable {
         retryWhenHeard = v(.retryWhenHeard, d.retryWhenHeard)
         friendAlerts = v(.friendAlerts, d.friendAlerts)
         friendGapMin = v(.friendGapMin, d.friendGapMin)
-        proximity = v(.proximity, d.proximity)
+        // Metres since 1.0.7; older settings kept miles under "proximity".
+        let legacy = try? decoder.container(keyedBy: LegacyKeys.self)
+        if let m = try? c.decodeIfPresent([String: Int].self, forKey: .proximity) { proximity = m }
+        else if let miles = try? legacy?.decodeIfPresent([String: Int].self, forKey: .proximityMiles) {
+            proximity = miles.mapValues { Int((Double($0) * 1609.344).rounded()) }
+        }
         tactical = v(.tactical, d.tactical)
         mailAuto = v(.mailAuto, d.mailAuto)
         templates = v(.templates, d.templates)
@@ -149,6 +168,29 @@ struct Config: Codable, Equatable {
         radioDataChannel = v(.radioDataChannel, d.radioDataChannel)
         path = v(.path, d.path)
         routing = v(.routing, d.routing)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case callsign, aprsIs, server, rangeKm, transmit, symbol, comment, beaconFormat, micEStatus, beaconMode, beaconMinutes
+        case smartPreset, sbFastSpeed, sbFastRate, sbSlowSpeed, sbSlowRate, sbBase, units, answerQueries
+        case longMessages, rfGroups, groups, muted, blocked, positionSource, fixedLat, fixedLon, radioGpsSystems, digipeater
+        case retryStepS, maxTries, showWeather, keepDays, emergency, retryWhenHeard, friendAlerts, friendGapMin
+        case proximity = "proximityM"
+        case tactical, qrxAutoPull, mailAuto, templates, keepRunning, radioKind, ptt, modemTxDelayMs, modemTxLevel
+        case radioOn, radioId, radioName, radioProtocol, radioDataChannel, path, routing
+    }
+    private enum LegacyKeys: String, CodingKey { case proximityMiles = "proximity" }
+
+    /// The smart beaconing in use: a preset, or the custom speeds and rates with the turn settings of the preset they
+    /// started from. (APRS++ 1.0.7's Config.smartBeacon().)
+    var smartBeacon: SmartBeacon {
+        guard smartPreset == "custom" else { return SmartBeacon.preset(smartPreset) }
+        var sb = SmartBeacon.preset(sbBase)
+        sb.fastSpeed = max(sbFastSpeed, sbSlowSpeed + 1)
+        sb.fastRate = max(sbFastRate, 30)
+        sb.slowSpeed = max(sbSlowSpeed, 0.5)
+        sb.slowRate = max(sbSlowRate, max(sbFastRate, 30))
+        return sb
     }
 
     private static let key = "config"

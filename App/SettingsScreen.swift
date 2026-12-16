@@ -40,7 +40,7 @@ struct SettingsScreen: View {
                         .submitLabel(.done)
                         .onSubmit(apply)
                     Picker("Range", selection: $engine.config.rangeKm) {
-                        ForEach([25, 50, 100, 200, 500], id: \.self) { Text("\($0) km") }
+                        ForEach([25, 50, 100, 200, 500], id: \.self) { km in Text(Units.metric ? "\(km) km" : "\(Int((Double(km) / 1.609344).rounded())) mi").tag(km) }
                     }
                     LabeledContent("Status", value: engine.isState.label)
                 } header: { Text("APRS-IS") } footer: {
@@ -90,9 +90,21 @@ struct SettingsScreen: View {
                         Stepper("Every \(engine.config.beaconMinutes) min", value: $engine.config.beaconMinutes, in: 1...60)
                     }
                     if engine.config.beaconMode == "smart" {
-                        Picker("Moving by", selection: $engine.config.smartPreset) {
-                            Text("Car").tag("car"); Text("Bike").tag("bike"); Text("Walking").tag("walk")
+                        Picker("Moving by", selection: Binding(get: { engine.config.smartPreset }, set: { v in
+                            // Custom starts from the preset that was chosen, so it's a small change rather than a blank form.
+                            if v == "custom" && engine.config.smartPreset != "custom" {
+                                let from = SmartBeacon.preset(engine.config.smartPreset)
+                                engine.config.sbBase = engine.config.smartPreset
+                                engine.config.sbFastSpeed = from.fastSpeed; engine.config.sbFastRate = from.fastRate
+                                engine.config.sbSlowSpeed = from.slowSpeed; engine.config.sbSlowRate = from.slowRate
+                            }
+                            engine.config.smartPreset = v
+                        })) {
+                            Text("Car").tag("car"); Text("Bike").tag("bike"); Text("Walking").tag("walk"); Text("Custom").tag("custom")
                         }
+                        if engine.config.smartPreset == "custom" { CustomSmartBeacon() }
+                        Text(smartSummary(engine.config.smartBeacon) + " Uses GPS often, so it costs some battery.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     Toggle("Answer position requests", isOn: $engine.config.answerQueries)
                     LabeledContent("Last beacon", value: engine.lastBeacon?.formatted(date: .omitted, time: .shortened) ?? "not yet")
@@ -159,6 +171,13 @@ struct SettingsScreen: View {
                          : "The app pauses when you leave it. A connected radio still wakes it for incoming packets and messages; APRS-IS and timed beacons wait until you come back.")
                 }
 
+                Section {
+                    Picker("Units", selection: $engine.config.units) {
+                        Text("Automatic").tag("auto"); Text("Miles, °F").tag("imperial"); Text("Kilometres, °C").tag("metric")
+                    }
+                } footer: {
+                    Text("For distances, speeds, temperature and rain everywhere in the app. Automatic follows your phone's region (now: \(Units.fromRegion() ? "kilometres" : "miles")).")
+                }
                 Section {
                     Toggle("Nearest weather in the status bar", isOn: $engine.config.showWeather)
                     Stepper("Keep history for \(engine.config.keepDays) day\(engine.config.keepDays == 1 ? "" : "s")", value: $engine.config.keepDays, in: 1...30)
@@ -285,5 +304,72 @@ private struct DiagnosticsScreen: View {
         }
         .navigationTitle("Diagnostics")
         .onAppear { if engine.diag.isEmpty { engine.runDiagnostics() } }
+    }
+}
+
+/// "Stopped (under 5 mph): every 30 min · at 60 mph and faster: every 90 s · …" in the user's units.
+private func smartSummary(_ sb: SmartBeacon) -> String {
+    func every(_ s: Int) -> String { s >= 120 && s % 60 == 0 ? "every \(s / 60) min" : "every \(s) s" }
+    return "Stopped (under \(Units.speed(mph: sb.slowSpeed))): \(every(sb.slowRate)) · at \(Units.speed(mph: sb.fastSpeed)) and faster: "
+        + "\(every(sb.fastRate)) · in between, more often as you speed up · after a turn: right away."
+}
+
+/// Custom smart beaconing (APRS++ 1.0.7): "Moving fast: above [60] mph, every [90] s" and "Stopped: below [5] mph,
+/// every [30] min". Speeds are typed in the user's units and kept in mph.
+private struct CustomSmartBeacon: View {
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        let c = engine.config
+        line("Moving fast: above", speed: c.sbFastSpeed, rate: c.sbFastRate, unit: "s", div: 1) { s, r in
+            engine.config.sbFastSpeed = s; engine.config.sbFastRate = r
+        }
+        line("Stopped: below", speed: c.sbSlowSpeed, rate: c.sbSlowRate, unit: "min", div: 60) { s, r in
+            engine.config.sbSlowSpeed = s; engine.config.sbSlowRate = r
+        }
+        if c.sbFastSpeed <= c.sbSlowSpeed {
+            Text("\"Moving fast\" needs a higher speed than \"Stopped\"; until then it uses \(Units.speed(mph: c.sbSlowSpeed + 1)).")
+                .font(.caption).foregroundStyle(.red)
+        }
+        if c.sbSlowRate < c.sbFastRate {
+            Text("\"Stopped\" should beacon less often than \"Moving fast\"; until then it uses the same rate.").font(.caption).foregroundStyle(.red)
+        }
+        Text("In between, the faster you go the more often it beacons. Turns still send a beacon straight away, as in the "
+             + "\(["bike": "Bike", "walk": "Walking"][c.sbBase] ?? "Car") preset this started from.").font(.caption).foregroundStyle(.secondary)
+    }
+
+    private func line(_ label: String, speed: Double, rate: Int, unit: String, div: Int, save: @escaping (Double, Int) -> Void) -> some View {
+        HStack(spacing: 6) {
+            Text(label)
+            Spacer()
+            NumberField(value: Int(Units.mphToShown(speed).rounded()), suffix: Units.speedUnit) { v in save(Units.shownToMph(Double(v)), rate) }
+            Text("every")
+            NumberField(value: rate / div, suffix: unit) { v in save(speed, v * div) }
+        }
+    }
+}
+
+/// A small whole-number field that saves on every valid edit (1–999).
+private struct NumberField: View {
+    let value: Int
+    let suffix: String
+    let save: (Int) -> Void
+    @State private var text = ""
+
+    var body: some View {
+        HStack(spacing: 2) {
+            TextField("", text: $text)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 40)
+                .onChange(of: text) { _, t in
+                    let digits = String(t.filter(\.isNumber).prefix(3))
+                    if digits != t { text = digits }
+                    if let v = Int(digits), v > 0 { save(v) }
+                }
+            Text(suffix).font(.caption).foregroundStyle(.secondary)
+        }
+        .onAppear { text = "\(value)" }
+        .onChange(of: value) { _, v in if Int(text) != v { text = "\(v)" } }
     }
 }

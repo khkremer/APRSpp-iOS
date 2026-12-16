@@ -108,6 +108,7 @@ final class Engine {
             }
             if config.keepRunning != oldValue.keepRunning { location.setBackground(config.keepRunning) }
             if config.retryStepS != oldValue.retryStepS || config.maxTries != oldValue.maxTries { applyRetries() }
+            if config.units != oldValue.units { Units.shared.metric = Units.resolve(config.units) }
         }
     }
 
@@ -188,6 +189,7 @@ final class Engine {
         started = true
         loadHistory()
         applyRetries()
+        Units.shared.metric = Units.resolve(config.units)
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
             let reason = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
             guard reason == .newDeviceAvailable || reason == .oldDeviceUnavailable else { return }
@@ -443,15 +445,17 @@ final class Engine {
         }
     }
 
+    @ObservationIgnored private var radioStill = StillFilter()
+
     private func readRadioPosition(_ link: RadioLink) async {
         guard let r = await link.request(Benshi.GET_POSITION) else { return }
         let p = r.first == 0 ? RadioPosition.parse(Array(r.dropFirst())) : nil
         radioInfo?.position = p
         guard let p else { return }
         let speed = p.speedKmh.map { Double($0) / 3.6 } ?? -1
-        radioFix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), altitude: Double(p.altitudeM ?? 0),
+        radioFix = radioStill.filter(CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), altitude: Double(p.altitudeM ?? 0),
                               horizontalAccuracy: Double(p.accuracyM ?? 10), verticalAccuracy: p.altitudeM == nil ? -1 : 10,
-                              course: p.heading.map(Double.init) ?? -1, speed: speed, timestamp: Date())
+                              course: p.heading.map(Double.init) ?? -1, speed: speed, timestamp: Date()))
         updateFilter()
         if let f = radioFix { checkSmartBeacon(f) }
     }
@@ -1009,17 +1013,17 @@ final class Engine {
         }
     }
 
-    func setProximity(_ call: String, miles: Int?) { config.proximity[call.uppercased()] = miles }
+    func setProximity(_ call: String, meters: Int?) { config.proximity[call.uppercased()] = meters }
 
     private func checkProximity(_ call: String, lat: Double, lon: Double) {
         guard let f = friendFor(call), let limit = config.proximity[f.call], let me = myPosition else { return }
-        let miles = me.distance(from: CLLocation(latitude: lat, longitude: lon)) / 1609.34
+        let meters = me.distance(from: CLLocation(latitude: lat, longitude: lon))
         // Alert on the way in, once; re-armed after they've been outside (with a margin so the edge doesn't chatter).
-        if miles <= Double(limit) && nearNow[f.call] != true {
+        if meters <= Double(limit) && nearNow[f.call] != true {
             nearNow[f.call] = true
             let who = f.name.isEmpty ? show(call) : "\(f.name) (\(call))"
-            alert(title: "Friend nearby", body: String(format: "%@ is %.1f miles away", who, miles), peer: call)
-        } else if miles > Double(limit) * 1.15 {
+            alert(title: "Friend nearby", body: "\(who) is \(Units.distance(meters: meters)) away", peer: call)
+        } else if meters > Double(limit) * 1.15 {
             nearNow[f.call] = false
         }
     }
@@ -1226,7 +1230,7 @@ final class Engine {
         if config.emergency { if secondsSinceBeacon >= Self.EMERGENCY_RATE { beaconNow() }; return }
         switch config.beaconMode {
         case "fixed": if secondsSinceBeacon >= config.beaconMinutes * 60 { beaconNow() }
-        case "smart": if secondsSinceBeacon >= SmartBeacon.preset(config.smartPreset).slowRate { beaconNow() }
+        case "smart": if secondsSinceBeacon >= config.smartBeacon.slowRate { beaconNow() }
         default: break
         }
     }
@@ -1234,7 +1238,7 @@ final class Engine {
     private func checkSmartBeacon(_ loc: CLLocation) {
         guard config.positionSource != "map" || config.emergency else { return }
         guard config.beaconMode == "smart" || config.emergency, canSend, !txLinks().isEmpty else { return }
-        let sb = SmartBeacon.preset(config.smartPreset)
+        let sb = config.smartBeacon
         if config.emergency {
             if secondsSinceBeacon >= min(sb.rate(loc.speedMph), Self.EMERGENCY_RATE) { beaconNow() }
             return
@@ -1250,7 +1254,7 @@ final class Engine {
         switch config.beaconMode {
         case "fixed": return "Every \(config.beaconMinutes) min while the app is open"
         case "smart":
-            let r = SmartBeacon.preset(config.smartPreset).rate(myPosition?.speedMph ?? 0)
+            let r = config.smartBeacon.rate(myPosition?.speedMph ?? 0)
             return "Smart: every " + (r >= 120 ? "\(r / 60) min" : "\(r) s") + " at this speed, sooner on turns"
         default: return "Only when you tap Beacon"
         }

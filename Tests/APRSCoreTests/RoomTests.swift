@@ -33,6 +33,19 @@ struct RoomTests {
         #expect(MessageBook.wire(b.messages.last!) == ("ANSRVR", "J HOTG"))
     }
 
+    @Test func peopleGetEveryMessageAtOnceServicesOneAtATime() {
+        var b = MessageBook()
+        _ = b.send(to: "N4MAH-7", text: "first", now: t0)
+        _ = b.send(to: "N4MAH-7", text: "second", now: t0 + 1)
+        _ = b.send(to: "WLNK-1", text: "L", now: t0 + 2)
+        _ = b.send(to: "WLNK-1", text: "R 1", now: t0 + 3)
+        let tx = b.due(now: t0 + 5, canSend: true, via: "APRS-IS", jitter: { 0 })
+        #expect(tx.filter { $0.info.hasPrefix(":N4MAH-7  :") }.count == 2)   // the second doesn't wait for the first's ack
+        #expect(tx.filter { $0.info.hasPrefix(":WLNK-1   :") }.count == 1)  // Winlink: in order, one at a time
+        #expect(MessageBook.isPersonCall("K5KHK") && MessageBook.isPersonCall("n4mah-15") && MessageBook.isPersonCall("2E0ABC"))
+        #expect(!MessageBook.isPersonCall("WLNK-1") && !MessageBook.isPersonCall("ANSRVR") && !MessageBook.isPersonCall("EMAIL-2"))
+    }
+
     @Test func bulletinsCollectAndRepeatsDropped() {
         var b = MessageBook()
         let bl = Messaging.bulletin("BLN1WX")!

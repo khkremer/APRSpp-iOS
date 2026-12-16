@@ -147,3 +147,12 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Airplane mode (Bluetooth back on if the radio is in use); in APRS++ zoom to street level in parts of the downloaded area not viewed before, then in the control area
 - [ ] Result: downloaded area sharp and control blank → offline downloads work; both blank → they don't; both sharp → cache, pick a farther control
 - [ ] Home Screen shows the APRS++ icon (teal, signal arcs, "APRS++")
+
+## APRS++ 1.0.7–1.0.9 changes
+- [ ] Settings → Units: Automatic shows miles/°F on a US-region phone; switching to Kilometres, °C changes the station page (distance, speed, weather charts), Friends, the status-bar weather, the APRS-IS range labels and the widget's friend distances right away
+- [ ] Friend alert distance: offered as 1/5/10/25 mi or 2/5/10/25 km; an alert set before this update (in miles) is kept and still selected (in km units it shows as an extra choice, e.g. 8 km for 5 mi)
+- [ ] "Friend nearby" notification gives the distance in the chosen units
+- [ ] Smart beaconing → Moving by → Custom: the fields start from the preset that was chosen; changing the speeds and rates changes the summary line and the beacon timing; a fast speed below the slow one shows the red warning
+- [ ] Phone lying still on a desk with smart beaconing on: no beacons more often than the "Stopped" rate (GPS jitter no longer counts as walking); walking off starts faster beacons
+- [ ] Two messages in a row to the same person go out at once (both "sent", each with its own retries); two Winlink commands still go one after the other
+- [ ] Choose radio → Show all Bluetooth devices: list in A–Z order with radios first; the search box filters by name

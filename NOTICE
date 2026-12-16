@@ -19,8 +19,13 @@ Granted by Michael N4MAH, the author of APRS++, by email on 2026-12-15:
   purchases, subscriptions or advertising. The corresponding source code must
   remain available under the GPL with this permission.
 
-Michael is adding the same permission to the APRS++ LICENSE notice and to the
-source download on aprs.linology.tech.
+The same permission is in APRS++'s source since version 1.0.9
+(LICENSE-EXCEPTION.md). It applies to the code whose copyright is held by
+Michael Howard, N4MAH; those who modify APRS++ may extend it to their changes.
+
+Karl Heinz Kremer, K5KHK, extends this permission to his changes and additions
+in APRS++ for iOS, so that the whole of APRS++ for iOS may be distributed
+through the App Store and TestFlight on the same conditions.
 
 His further conditions for using the name "APRS++ for iOS": the app stays free,
 and its About screen links back to https://aprs.linology.tech.

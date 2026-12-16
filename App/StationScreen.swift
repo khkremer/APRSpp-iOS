@@ -4,12 +4,11 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
-/// Distance and direction from us, e.g. "3.2 mi NE".
+/// Distance and direction from us, e.g. "3.2 mi NE" or "5.1 km NE".
 func distanceText(_ me: CLLocation?, _ s: Station) -> String? {
     guard let me else { return nil }
-    let miles = me.distance(from: s.location) / 1609.344
     let dir = compass(Int(bearing(from: me.coordinate, to: s.coordinate)))
-    return String(format: miles < 10 ? "%.1f mi %@" : "%.0f mi %@", miles, dir)
+    return Units.distance(meters: me.distance(from: s.location)) + " " + dir
 }
 
 func bearing(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Double {
@@ -71,7 +70,7 @@ struct StationScreen: View {
                     LabeledContent("Position", value: String(format: "%.5f, %.5f", s.lat, s.lon) + " · " + Maidenhead.locator(lat: s.lat, lon: s.lon))
                     if let d = distanceText(engine.myPosition, s) { LabeledContent("From you", value: d) }
                     if !s.isWeather, let k = s.speedKnots, k > 0 {
-                        LabeledContent("Moving", value: "\(Int((Double(k) * 1.15078).rounded())) mph, heading \(s.courseDeg ?? 0)°")
+                        LabeledContent("Moving", value: "\(Units.speed(knots: Double(k))), heading \(s.courseDeg ?? 0)°")
                     }
                     if !s.comment.isEmpty { Text(s.comment) }
                     if !s.path.isEmpty { LabeledContent("Path") { Text(s.path).font(.caption.monospaced()) } }
@@ -107,9 +106,9 @@ struct StationScreen: View {
                         Label(friend.map { "Friend (\($0.call))" } ?? "Friend", systemImage: "star")
                     }
                     if let f = friend {
-                        Picker("Alert when within", selection: Binding(get: { engine.config.proximity[f.call] }, set: { engine.setProximity(f.call, miles: $0) })) {
+                        Picker("Alert when within", selection: Binding(get: { engine.config.proximity[f.call] }, set: { engine.setProximity(f.call, meters: $0) })) {
                             Text("Off").tag(Int?.none)
-                            ForEach([1, 2, 5, 10, 25], id: \.self) { Text("\($0) mi").tag(Int?.some($0)) }
+                            ForEach(Units.proximitySteps(current: engine.config.proximity[f.call]), id: \.self) { Text(Units.proximityLabel($0)).tag(Int?.some($0)) }
                         }
                     }
                     TextField("Tactical name (e.g. Shelter 3)", text: $tactical).onSubmit { engine.setTactical(call, tactical) }
@@ -137,7 +136,7 @@ private struct TrackTab: View {
                     Text(p.time.formatted(date: .omitted, time: .shortened)).monospacedDigit()
                     Text(String(format: "%.4f, %.4f", p.lat, p.lon)).font(.caption.monospaced())
                     Spacer()
-                    if let m = moved { Text(m < 1609 ? "\(Int(m)) m" : String(format: "%.1f mi", m / 1609.344)).font(.caption).foregroundStyle(.secondary) }
+                    if let m = moved { Text(m < 1000 ? "\(Int(m)) m" : Units.distance(meters: m)).font(.caption).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -151,11 +150,11 @@ private struct WeatherTab: View {
         List {
             if let last = rows.last { Section("Now") { Text(last.line).font(.headline) } }
             Section("Last 24 hours") {
-                chart("Temperature °F", day) { $0.tempF.map(Double.init) }
-                chart("Wind mph", day) { $0.windMph.map(Double.init) }
+                chart("Temperature \(Units.tempUnit)", day) { $0.tempF.map { Units.tempValue(f: Double($0)) } }
+                chart("Wind \(Units.speedUnit)", day) { $0.windMph.map { Units.mphToShown(Double($0)) } }
                 chart("Humidity %", day) { $0.humidity.map(Double.init) }
                 chart("Pressure mb", day) { $0.pressure.map { Double($0) / 10 } }
-                chart("Rain today, inches", day) { $0.rainToday.map { Double($0) / 100 } }
+                chart(Units.metric ? "Rain today, mm" : "Rain today, inches", day) { $0.rainToday.map { Units.metric ? Double($0) * 0.254 : Double($0) / 100 } }
             }
         }
     }

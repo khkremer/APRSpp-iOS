@@ -54,8 +54,7 @@ struct FriendsScreen: View {
         guard let t = f.lastHeard else { return "Not heard yet" }
         var s = "\(f.heardAs.isEmpty ? f.call : f.heardAs) · \(t.formatted(.relative(presentation: .named))) · \(f.via == "RF" ? "radio" : "internet")"
         if let st = engine.stations[f.heardAs], let me = engine.myPosition {
-            let miles = me.distance(from: CLLocation(latitude: st.lat, longitude: st.lon)) / 1609.34
-            s += String(format: " · %.1f mi", miles)
+            s += " · " + Units.distance(meters: me.distance(from: CLLocation(latitude: st.lat, longitude: st.lon)))
         }
         return s
     }
@@ -89,7 +88,7 @@ private struct FriendEditor: View {
                 }
                 Picker("Alert when within", selection: $near) {
                     Text("Off").tag(Int?.none)
-                    ForEach([1, 2, 5, 10, 25], id: \.self) { Text("\($0) mi").tag(Int?.some($0)) }
+                    ForEach(Units.proximitySteps(current: friend.flatMap { engine.config.proximity[$0.call] }), id: \.self) { Text(Units.proximityLabel($0)).tag(Int?.some($0)) }
                 }
             }
             .navigationTitle(friend == nil ? "Add a friend" : "Edit friend")
@@ -103,7 +102,7 @@ private struct FriendEditor: View {
                         } else {
                             engine.addFriend(c, name: name, exact: exact)
                         }
-                        engine.setProximity(c, miles: near)
+                        engine.setProximity(c, meters: near)
                         dismiss()
                     }
                     .disabled(Friends.base(c).count < 3)

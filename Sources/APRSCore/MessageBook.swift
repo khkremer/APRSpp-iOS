@@ -94,7 +94,7 @@ public enum Room {
 }
 
 /// Conversations and the outgoing queue, with APRS++'s rules: duplicates dropped, acks answered, our messages
-/// retried with growing waits until acked, one message in flight per station so parts arrive in order.
+/// retried with growing waits until acked. Services get one message in flight at a time so lines arrive in order.
 /// Pure state; the app persists it and does the sending.
 public struct MessageBook: Codable, Equatable, Sendable {
     public private(set) var messages: [ChatMessage] = []
@@ -274,11 +274,17 @@ public struct MessageBook: Codable, Equatable, Sendable {
     }
 
     /// What to transmit now. Marks those as sent and schedules their next try; gives up on messages out of tries.
-    /// One message with an ID in flight per station, oldest first. [canSend] false: nothing goes out (but
+    /// Services (Winlink, QRX, ANSRVR, WXBOT…) get one message with an ID in flight at a time, oldest first: email lines
+    /// and commands must arrive in order. People don't: each message goes out right away with its own retries, so one
+    /// that isn't acknowledged doesn't hold up the next (APRS++ 1.0.8). [canSend] false: nothing goes out (but
     /// nothing is used up either). [jitter] adds a little randomness to the waits.
     /// [canSendRF]: the radio is up, for RF group posts. RF group posts go out twice, a minute apart, to get past a
     /// collision; bulletins once.
     /// [isFriend]: messages to friends that run out of tries wait (state .waiting) instead of failing.
+    /// A ham callsign (letters and a digit, like N4MAH-7), as opposed to a service name like WLNK-1, ANSRVR or EMAIL-2.
+    public static func isPersonCall(_ call: String) -> Bool { personRx.matches(call.uppercased()) }
+    private static let personRx = Rx(#"^[A-Z0-9]{1,3}[0-9][A-Z]{1,4}(-[0-9]{1,2})?$"#)
+
     public mutating func due(now: Date, canSend: Bool, via: String, canSendRF: Bool = false, isFriend: (String) -> Bool = { _ in false },
                              jitter: () -> TimeInterval = { Double.random(in: 0..<5) }) -> [Transmission] {
         justFailed = []
@@ -288,7 +294,7 @@ public struct MessageBook: Codable, Equatable, Sendable {
         for i in order {
             let m = messages[i]
             let (to, text) = Self.wire(m)
-            if m.msgId != nil && !busy.insert(to).inserted { continue }
+            if m.msgId != nil && !Self.isPersonCall(to) && !busy.insert(to).inserted { continue }
             if let n = m.nextTry, n > now { continue }
             if m.tries >= maxTries {
                 messages[i].state = isFriend(to) ? .waiting : .failed

@@ -30,14 +30,14 @@ struct WeatherRow: Codable, Equatable, Identifiable {
         tempF == o.tempF && windMph == o.windMph && humidity == o.humidity && pressure == o.pressure && gustMph == o.gustMph
     }
 
-    /// "72°F · wind SW 8 mph, gusts 15 · 45% · 1013.2 mb · rain 0.12\" today"
+    /// "72°F · wind SW 8 mph, gusts 15 · 45% · 1013.2 mb · rain 0.12 in today", in the user's units.
     var line: String {
         var p: [String] = []
-        if let t = tempF { p.append("\(t)°F") }
-        if let w = windMph { p.append("wind " + (windDir.map { compass($0) + " " } ?? "") + "\(w) mph" + (gustMph.map { ", gusts \($0)" } ?? "")) }
+        if let t = tempF { p.append(Units.temp(f: t)) }
+        if let w = windMph { p.append("wind " + (windDir.map { compass($0) + " " } ?? "") + Units.speed(mph: Double(w)) + (gustMph.map { ", gusts " + Units.windNumber(mph: $0) } ?? "")) }
         if let h = humidity { p.append("\(h)%") }
         if let pr = pressure { p.append(String(format: "%.1f mb", Double(pr) / 10)) }
-        if let r = rainToday { p.append(String(format: "rain %.2f\" today", Double(r) / 100)) }
+        if let r = rainToday { p.append("rain " + Units.rain(hundredths: r) + " today") }
         return p.joined(separator: " · ")
     }
 }

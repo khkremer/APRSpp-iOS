@@ -14,12 +14,13 @@ Michael keeps `core/` shared between Android, Ubuntu and iOS: send fixes to the 
 
 ## Layout
 
-- `Sources/APRSCore/` — the APRS protocol layer, ported from APRS++ 1.0.6 `core/` (Kotlin → Swift):
+- `Sources/APRSCore/` — the APRS protocol layer, ported from APRS++ `core/` (Kotlin → Swift; unchanged from 1.0.6 to 1.0.9):
   AX.25, KISS, APRS parsing and building, Mic-E, messaging, SmartBeaconing, digipeating, weather and
   telemetry, service bots (Winlink, QRX, OTA, APSPOT, APRS2SOTA), the 1200-baud AFSK modem, and the
   BTECH/Benshi radio protocol (UV-PRO and relatives). No UIKit; it builds and tests on the Mac.
 - `Tests/APRSCoreTests/` — the upstream unit tests, ported one for one, plus the upstream UV-PRO audio recording.
-- The upstream source is kept next to this repo, in `../upstream/aprsplus-1.0.6/` (not in git).
+- The upstream source is kept next to this repo, in `../upstream/aprsplus-1.0.9/` (not in git; 1.0.6, the first
+  version ported, is there too). The app follows APRS++ 1.0.9.
 
 ## Build and test
 
@@ -39,8 +40,10 @@ What it does, as APRS++ does:
   panels (Winlink with Keychain password, QRX, MAIL, OTA, spotting), nets, templates, tactical names, mute and block,
   notification reply and retry actions; messages to friends wait until they're heard.
 - Friends: on-the-air and proximity alerts, followed over APRS-IS anywhere.
-- Beacons: Mic-E, compressed or plain; by hand, fixed or smart; position from the phone, the radio's GPS or a spot set on
-  the map; emergency mode; who repeated the last beacon; objects placed on the map.
+- Beacons: Mic-E, compressed or plain; by hand, fixed or smart (presets or custom speeds and rates, with GPS jitter
+  ignored while standing still); position from the phone, the radio's GPS or a spot set on the map; emergency mode;
+  who repeated the last beacon; objects placed on the map.
+- Units: miles/°F or kilometres/°C, automatic from the phone's region or chosen in Settings.
 - Stations: map with trails, routes and filters; a Stations list; station pages with track, weather charts, telemetry
   and packets; history kept for a set number of days (Application Support: history.json, messages.json, friends.json,
   objects.json).
