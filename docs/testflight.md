@@ -3,6 +3,24 @@
 Text to paste into App Store Connect (TestFlight tab) for the public beta. Fields in brackets are yours to fill in.
 Each App Store Connect field allows 4,000 characters; these are well under.
 
+## Steps
+
+Internal testing (you and up to 100 team members; no review):
+1. App Store Connect → Apps → + → New App: iOS, name "APRS++ for iOS", language English (U.S.), bundle ID
+   radio.k5khk.aprspp, SKU aprspp-ios, full access.
+2. Xcode: scheme APRSpp, destination "Any iOS Device (arm64)", Product → Archive. In the Organizer: Distribute App →
+   App Store Connect → Upload (automatic signing makes the distribution certificate and profiles).
+3. Wait for the email that the build has processed (5–30 min). Export compliance is answered by
+   ITSAppUsesNonExemptEncryption = NO in Info.plist.
+4. TestFlight tab → Internal Testing → + group, add yourself, add the build. Install it with the TestFlight app.
+
+Public beta (external testers, public link):
+5. Do the list below first (source public, link in About, new build).
+6. TestFlight tab → Test Information: paste the texts below (description, feedback email, URLs, review info).
+7. External Testing → + group (e.g. "Public beta") → add the build → What to Test → Submit for Review
+   (the first build takes a day or two; later builds of the same version are usually approved quickly).
+8. Once approved: in the group, Enable Public Link, set a tester limit, and share the link.
+
 Before the first external build:
 - Make the GitHub repository public and add its link to the About screen (N4MAH's permission requires the source
   to stay available under the GPL; see `NOTICE`).
@@ -67,6 +85,12 @@ Review notes:
     used only to connect to the user's own radio or TNC; the microphone only for a USB audio interface (Digirig)
     connected to a radio. Location is used to show nearby stations and, only when the user turns beaconing on,
     to send the user's position to the APRS network, which is public.
+
+    Background modes: "location" keeps the station running with the screen off (receiving, message retries,
+    position beacons while driving) when the user turns on Settings > Keep running in the background; it
+    uses "While Using" permission with the blue location indicator. "bluetooth-central" keeps the connection
+    to the user's radio. "audio" is for the audio interface: the app decodes and sends packets as audio
+    tones through a cable to the radio (Digirig), also with the screen off.
 
     The app is free, with no purchases, ads or accounts. It is the iOS port of the GPL-licensed Android app
     APRS++ (https://aprs.linology.tech), published with the author's permission.
