@@ -6,3 +6,4 @@ DerivedData/
 .DS_Store
 APRSpp.xcodeproj/
 tools/update_web.sh
+crashlogs/
