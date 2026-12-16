@@ -6,9 +6,8 @@ Each App Store Connect field allows 4,000 characters; these are well under.
 Before the first external build:
 - Make the GitHub repository public and add its link to the About screen (N4MAH's permission requires the source
   to stay available under the GPL; see `NOTICE`).
-- Put the privacy policy and the user guide online and enter their URLs below. The pages are in `docs/site/`
-  (same style as the QuiskRemote pages at khk.net/apps/); upload the whole folder, for example to
-  khk.net/apps/aprspp/. Their contact address is aprspp@khk.net.
+- Done: the user guide and privacy policy are online at https://khk.net/apps/aprspp/ (from `docs/site/`;
+  republish after changes with `tools/update_web.sh`, which is not in git). Their contact address is aprspp@khk.net.
 - Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload, then `xcodegen generate`.
 - Once the app is on the App Store (or the public TestFlight link is open), send Michael N4MAH the link: he offered to
   put it on aprs.linology.tech.
@@ -32,7 +31,7 @@ under the GNU GPL, published with Michael's permission. Free, with no ads, no in
 Listening needs no licence: leave the callsign empty and the app shows a receive-only feed from APRS-IS.
 Sending, on the radio or through the internet, needs an amateur radio licence.
 
-User guide: [USER GUIDE URL]
+User guide: https://khk.net/apps/aprspp/
 Source code: [GITHUB URL]
 
 ## Test Information → Feedback Email
@@ -41,11 +40,11 @@ Source code: [GITHUB URL]
 
 ## Test Information → Marketing URL (optional)
 
-[USER GUIDE URL, or leave empty]
+https://khk.net/apps/aprspp/
 
 ## Test Information → Privacy Policy URL
 
-[PRIVACY POLICY URL]
+https://khk.net/apps/aprspp/privacy.html
 
 ## Beta App Review Information
 
@@ -108,4 +107,4 @@ Build 1:
     Bluetooth LE KISS TNCs, a Digirig, or just the internet (APRS-IS). Free, no ads, no account, open source.
 
     Join from your iPhone: [PUBLIC LINK]
-    User guide: [USER GUIDE URL]
+    User guide: https://khk.net/apps/aprspp/

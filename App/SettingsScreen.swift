@@ -206,6 +206,7 @@ struct SettingsScreen: View {
                     Link("N4MAH on QRZ (APRS++)", destination: URL(string: "https://www.qrz.com/db/N4MAH")!)
                     Link("K5KHK on QRZ (iOS port)", destination: URL(string: "https://www.qrz.com/db/K5KHK")!)
                     Link("APRS++ website", destination: URL(string: "https://aprs.linology.tech")!)
+                    Link("User guide (iOS)", destination: URL(string: "https://khk.net/apps/aprspp/")!)
                 } header: { Text("About") } footer: {
                     Text("APRS++ for iOS is a port of APRS++, created for the community, free of charge, by Michael N4MAH. Ported to iOS by Karl Heinz Kremer, K5KHK. Free software under the GNU GPL version 3 or later, with the author's permission for App Store distribution. Listening needs no licence; transmitting, on the radio or through the internet, needs an amateur radio licence. Map data © Apple and its providers. APRS was created by Bob Bruninga, WB4APR (SK); APRS is a registered trademark of APRS Software and Bob Bruninga.")
                 }
