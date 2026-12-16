@@ -10,6 +10,8 @@ Before the first external build:
   (same style as the QuiskRemote pages at khk.net/apps/); upload the whole folder, for example to
   khk.net/apps/aprspp/. Their contact address is aprspp@khk.net.
 - Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload, then `xcodegen generate`.
+- Once the app is on the App Store (or the public TestFlight link is open), send Michael N4MAH the link: he offered to
+  put it on aprs.linology.tech.
 
 ---
 
@@ -24,8 +26,8 @@ It works through a radio and/or the internet (APRS-IS):
 - Any radio through a Digirig or other USB audio interface (VOX keying)
 - APRS-IS over the internet, with no radio at all
 
-It is the iOS port of APRS++ for Android by Michael N4MAH, free software under the GNU GPL, published with his
-permission. Free, with no ads, no in-app purchases, no account and no tracking.
+It is the iOS port of APRS++ for Android by Michael N4MAH, ported by Karl Heinz Kremer, K5KHK. Free software
+under the GNU GPL, published with Michael's permission. Free, with no ads, no in-app purchases, no account and no tracking.
 
 Listening needs no licence: leave the callsign empty and the app shows a receive-only feed from APRS-IS.
 Sending, on the radio or through the internet, needs an amateur radio licence.

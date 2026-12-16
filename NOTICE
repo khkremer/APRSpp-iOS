@@ -1,5 +1,9 @@
 APRS++ for iOS
-An iOS port of APRS++ by Michael N4MAH (https://aprs.linology.tech).
+An iOS port of APRS++ by Michael N4MAH (https://aprs.linology.tech),
+ported by Karl Heinz Kremer, K5KHK.
+
+APRS++ is Copyright (C) 2026 Michael Howard, N4MAH.
+The iOS port's changes and additions are Copyright (C) 2026 Karl Heinz Kremer, K5KHK.
 
 APRS++ for iOS is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free Software

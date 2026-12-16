@@ -1,6 +1,7 @@
 # APRS++ for iOS
 
 An iOS port of [APRS++](https://aprs.linology.tech/source.html) by Michael N4MAH, an Android APRS app.
+Ported by Karl Heinz Kremer, K5KHK.
 Shown on the phone as APRS++.
 
 Licensed under the GNU GPL version 3 or later, like APRS++ (see `LICENSE`), with an additional
