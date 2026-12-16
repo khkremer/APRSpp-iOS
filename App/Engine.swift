@@ -901,6 +901,8 @@ final class Engine {
     /// The last widget write: nil when it worked, otherwise why it failed.
     @ObservationIgnored private var widgetError: String?
     @ObservationIgnored private var widgetReloads = 0
+    @ObservationIgnored private var lastWidgetKey: Data?
+    @ObservationIgnored private var lastWidgetReload = Date.distantPast
     /// The widget's emergency button: show the confirmation.
     var askEmergency = false
 
@@ -919,7 +921,18 @@ final class Engine {
                                lastText: last?.text, lastTime: last?.time, lastPeer: last?.peer, friendsOn: on, unread: book.unread(), emergency: config.emergency)
         s.updated = .distantPast   // not part of the comparison
         guard let d = try? JSONEncoder().encode(s), d != lastWidget else { return }
+        // iOS allows a widget some 40-70 reloads a day while the app is in the background (none counted while it's on
+        // screen). Status, messages and who is on the air go out at once (at most every 30 s); a friend's distance
+        // changing as someone drives only every 15 minutes.
+        var key = s
+        key.friendsOn = on.map { $0.split(separator: " ").first.map(String.init) ?? $0 }
+        let keyData = try? JSONEncoder().encode(key)
+        let since = now.timeIntervalSince(lastWidgetReload)
+        let important = keyData != lastWidgetKey
+        guard appActive || (important ? since >= 30 : since >= 15 * 60) else { return }
         lastWidget = d
+        lastWidgetKey = keyData
+        lastWidgetReload = now
         s.updated = now
         widgetError = s.save()
         if widgetError != nil { lastWidget = nil }   // try again next time

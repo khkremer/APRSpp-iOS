@@ -166,7 +166,8 @@ Run `xcodegen generate` before building whenever files were added.
 ## TestFlight build (0.1.0 (1), internal)
 - [x] Uploaded, processed, installed with the TestFlight app (2026-12-16)
 - [ ] Settings, friends, messages and history from the Xcode build are still there
-- [ ] Widget shows radio/internet state and the last message (App Group works with distribution signing)
+- [x] Widget shows radio/internet state and the last message (App Group works with distribution signing), but slowly in build 1
+- [ ] Build 2+: with the app in the background, the widget follows radio/internet changes and new messages within a minute or so; "· 5 min ago" after the sender counts up by itself; Diagnostics → "Widget: … written …, N updates" stays well under ~50 a day
 - [ ] Radio connects over Bluetooth; reconnects after the radio is switched off and on
 - [ ] Background: with Keep running on, messages still arrive and notify with the screen off
 - [ ] Settings → Diagnostics report shows version 0.1.0 and the Memory section

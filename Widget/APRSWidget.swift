@@ -12,8 +12,9 @@ struct Provider: TimelineProvider {
     }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: .now, s: WidgetSnapshot.load())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        // The app asks for a reload when something changes; refresh now and then anyway for the "ago" times.
-        completion(Timeline(entries: [Entry(date: .now, s: WidgetSnapshot.load())], policy: .after(.now.addingTimeInterval(15 * 60))))
+        // Only the app asks for reloads (when something changes): iOS allows a widget only some 40-70 a day in
+        // release builds, and refreshing every 15 minutes for the "ago" time used them all up. That time counts by itself.
+        completion(Timeline(entries: [Entry(date: .now, s: WidgetSnapshot.load())], policy: .never))
     }
 }
 
@@ -36,7 +37,11 @@ struct WidgetView: View {
             Link(destination: URL(string: "aprspp://messages/" + (s.lastPeer ?? "").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)!) {
                 VStack(alignment: .leading, spacing: 1) {
                     if let from = s.lastFrom {
-                        Text(from + (s.lastTime.map { " · " + $0.formatted(.relative(presentation: .numeric)) } ?? "")).font(.caption.bold()).lineLimit(1)
+                        HStack(spacing: 0) {
+                            Text(from)
+                            if let t = s.lastTime { Text(" · ") + Text(t, style: .relative) + Text(" ago") }
+                        }
+                        .font(.caption.bold()).lineLimit(1)
                         Text(s.lastText ?? "").font(.caption).lineLimit(family == .systemSmall ? 2 : 3)
                     } else {
                         Text("No messages yet").font(.caption).foregroundStyle(.secondary)
