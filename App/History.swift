@@ -101,7 +101,7 @@ struct History: Codable {
         let trackKeep = max(keep, now.addingTimeInterval(-86400))
         stations = stations.filter { $0.value.lastHeard >= keep }
         statuses = statuses.filter { stations[$0.key] != nil }
-        tracks = tracks.compactMapValues { t in let k = t.filter { $0.time >= trackKeep }; return k.isEmpty ? nil : k }
+        tracks = tracks.compactMapValues { t in let k = t.filter { $0.time >= trackKeep }.suffix(Engine.maxTrackPoints); return k.isEmpty ? nil : Array(k) }
         weather = weather.compactMapValues { w in let k = w.filter { $0.time >= keep }; return k.isEmpty ? nil : k }
         telemetry = telemetry.compactMapValues { r in let k = r.filter { $0.time >= keep }; return k.isEmpty ? nil : k }
         packets = packets.filter { $0.time >= keep }
