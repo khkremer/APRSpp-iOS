@@ -64,6 +64,10 @@ struct ContentView: View {
     enum Tab { case map, messages, stations, packets, settings }
     @State private var tab = Tab.map
     @State private var messagePath: [String] = []
+    #if DEBUG
+    @State private var debugSheet: String?
+    private struct DebugSheet: Identifiable { let id: String }
+    #endif
 
     var body: some View {
         TabView(selection: $tab) {
@@ -93,6 +97,29 @@ struct ContentView: View {
         } message: {
             Text("Your position goes out every minute with the Mic-E EMERGENCY status, and every station and APRS client nearby is alerted. Use it only when life or property is in danger.")
         }
+        #if DEBUG
+        .onChange(of: engine.show) { _, s in
+            guard let s else { return }
+            debugSheet = nil
+            switch s {
+            case "map": tab = .map
+            case let m where m.hasPrefix("map/"): tab = .map; engine.showMapKm = Double(m.dropFirst(4))
+            case "messages": tab = .messages; messagePath = []
+            case "stations": tab = .stations
+            case "packets": tab = .packets
+            case "settings": tab = .settings
+            default: debugSheet = s
+            }
+            engine.show = nil
+        }
+        .sheet(item: Binding(get: { debugSheet.map(DebugSheet.init) }, set: { debugSheet = $0?.id })) { d in
+            if d.id.hasPrefix("station/") {
+                StationScreen(call: String(d.id.dropFirst(8))) { _ in }
+            } else if d.id == "radio" {
+                NavigationStack { RadioScreen() }
+            }
+        }
+        #endif
         .onChange(of: engine.showPeer) { _, peer in
             guard let peer else { return }
             openMessages(peer)

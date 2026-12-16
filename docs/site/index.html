@@ -83,6 +83,11 @@
 
 <p>In <strong>Settings → Station</strong>, enter your callsign with an SSID, for example <code>K5KHK-7</code>. The SSID tells others what kind of station it is; common ones are <code>-7</code> for a handheld, <code>-9</code> for a car and no SSID for a home station.</p>
 
+<img class="screenshot"
+	src="images/iphone-settings.png"
+	alt="Screenshot: Settings tab, with the callsign field, the APRS-IS section (Connect to APRS-IS, server, range, status) and the Radio section."
+	/>
+
 <p>Then turn on <strong>Settings → Sending → Allow sending</strong>. Until it is on, the app only listens. Messages you write while sending is off wait and go out once it is on.</p>
 
 <div class="warn"><p><strong>Everything on APRS is public.</strong> Anyone listening on the radio can read your messages and see your beacons, and websites such as aprs.fi show and keep them. Send nothing you want to keep private.</p></div>
@@ -102,6 +107,11 @@
 <h2 id="radio">Connecting Your Radio</h2>
 
 <p>Open <strong>Settings → Radio</strong> and turn on <strong>Use a radio</strong>. Under <strong>Radio type</strong>, choose <em>Bluetooth</em> for a Bluetooth radio or TNC, or <em>Audio interface</em> for a Digirig.</p>
+
+<img class="screenshot"
+	src="images/iphone-radio.png"
+	alt="Screenshot: Radio settings, with Use a radio, Radio type, Device, Connection, Status and the Digipeater section."
+	/>
 
 <h3>Bluetooth radios (UV-PRO, GA-5WB, VR-N76 and relatives)</h3>
 <ol>
@@ -198,6 +208,13 @@
 <h2 id="map">The Map</h2>
 
 <p>The map shows each station with its APRS symbol. Tap a station for its page.</p>
+
+<img class="screenshot"
+	src="images/iphone-map.jpg"
+	alt="Screenshot: the Map tab around Dallas, with stations shown by their APRS symbols, the status line with APRS-IS and the nearest weather, the Trails, Heard direct, Radio only and Objects buttons, and the Beacon button."
+	/>
+
+
 <ul>
     <li><strong>Trails</strong>: the path of moving stations.</li>
     <li><strong>Heard direct</strong>: only stations your radio heard directly, without a digipeater - shows your radio's real range.</li>
@@ -214,13 +231,23 @@
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="stations">Stations &amp; Packets</h2>
 
+<img class="screenshot"
+	src="images/iphone-stations.png"
+	alt="Screenshot: the Stations tab, with the search field, Newest/Nearest and All/Radio/Weather choices, and stations with their symbol, comment, distance and direction."
+	/>
+
 <p>The <strong>Stations</strong> tab lists every station heard: search, sort by newest or nearest, or show only radio or weather stations. A station's page has:</p>
 <ul>
     <li>When and how it was heard: directly on your radio, via which digipeaters, or over the internet</li>
-    <li><strong>Send a message</strong>, <strong>Show on map</strong>, <strong>Navigate (Apple Maps)</strong>, <strong>Look up on QRZ</strong>, <strong>Open on aprs.fi</strong></li>
+    <li><strong>Send a message</strong>, <strong>Show on map</strong>, <strong>Navigate (Apple Maps)</strong>, <strong>Ask for its position now</strong>, <strong>Look up on QRZ</strong>, <strong>Open on aprs.fi</strong></li>
     <li>The <strong>Friend</strong> switch and a tactical name</li>
     <li>Its track for the last 24 hours, weather and telemetry charts, and its packets</li>
 </ul>
+<img class="screenshot"
+	src="images/iphone-station.png"
+	alt="Screenshot: a station page, with when and how it was heard, its position and distance, its path, and the buttons to send a message, show it on the map, navigate, ask for its position, and look it up on QRZ or aprs.fi."
+	/>
+
 <p>The <strong>Packets</strong> tab shows every packet as it arrives; <em>Raw</em> shows them as sent. Settings → History sets how many days stations and packets are kept (tracks at most a day).</p>
 
 <!-- ═══════════════════════════════════════════════ -->

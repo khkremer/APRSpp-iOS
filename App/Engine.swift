@@ -211,7 +211,23 @@ final class Engine {
             self.restartRadio()
         }
         restartRadio()
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        #if DEBUG
+        let screenshots = ProcessInfo.processInfo.arguments.contains("-screenshots")   // no permission prompt over them
+        #else
+        let screenshots = false
+        #endif
+        if !screenshots { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } }
+        #if DEBUG
+        // "-show stations" opens a screen at launch, like an aprspp://show/… link (screenshots; no "Open in" prompt).
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-show"), i + 1 < args.count {
+            let s = args[i + 1]
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                self.open(url: URL(string: "aprspp://show/" + s)!)
+            }
+        }
+        #endif
         reconnect()
         ticker = Task { [weak self] in
             var n = 0
@@ -871,9 +887,22 @@ final class Engine {
         case "emergency":
             // Already on: opening the app shows the red banner on the map. Off: ask first, never start by itself.
             if !config.emergency { askEmergency = true }
+        #if DEBUG
+        case "show":
+            // Debug builds only, for screenshots: aprspp://show/stations, aprspp://show/station/CALL, aprspp://show/radio.
+            let parts = url.pathComponents.filter { $0 != "/" }
+            show = parts.isEmpty ? nil : parts.joined(separator: "/")
+        #endif
         default: break
         }
     }
+
+    #if DEBUG
+    /// A screen to open, from an aprspp://show/… link (debug builds only, for screenshots).
+    var show: String?
+    /// Map width to show around our position, in km (aprspp://show/map/40).
+    var showMapKm: Double?
+    #endif
 
     // MARK: - History
 

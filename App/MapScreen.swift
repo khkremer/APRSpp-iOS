@@ -96,6 +96,13 @@ struct MapScreen: View {
                 .padding()
             }
         }
+        #if DEBUG
+        .onChange(of: engine.showMapKm) { _, km in
+            guard let km, let me = engine.myPosition else { return }
+            camera = .region(MKCoordinateRegion(center: me.coordinate, latitudinalMeters: km * 1000, longitudinalMeters: km * 1000))
+            engine.showMapKm = nil
+        }
+        #endif
         .sheet(item: $selected) { s in
             StationScreen(call: s.id) { peer in
                 selected = nil
