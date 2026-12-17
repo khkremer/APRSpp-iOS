@@ -23,8 +23,8 @@ Public beta (external testers, public link):
 8. Once approved: in the group, Enable Public Link, set a tester limit, and share the link.
 
 Before the first external build:
-- Make the GitHub repository public and add its link to the About screen (N4MAH's permission requires the source
-  to stay available under the GPL; see `NOTICE`).
+- Done (2026-12-17): the source is public at https://github.com/khkremer/APRSpp-iOS and linked from the About screen
+  (N4MAH's permission requires the source to stay available under the GPL; see `NOTICE`).
 - Done: the user guide and privacy policy are online at https://khk.net/apps/aprspp/ (from `docs/site/`;
   republish after changes with `tools/update_web.sh`, which is not in git). Their contact address is aprspp@khk.net.
 - Raise `CURRENT_PROJECT_VERSION` in `project.yml` after every upload, then `xcodegen generate`; tag the uploaded
@@ -53,7 +53,7 @@ Listening needs no licence: leave the callsign empty and the app shows a receive
 Sending, on the radio or through the internet, needs an amateur radio licence.
 
 User guide: https://khk.net/apps/aprspp/
-Source code: [GITHUB URL]
+Source code: https://github.com/khkremer/APRSpp-iOS
 
 ## Test Information → Feedback Email
 
@@ -147,3 +147,4 @@ First external build:
 
     Join from your iPhone: [PUBLIC LINK]
     User guide: https://khk.net/apps/aprspp/
+    Source code: https://github.com/khkremer/APRSpp-iOS

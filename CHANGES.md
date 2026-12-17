@@ -5,7 +5,7 @@ given out can be found. Upstream changes are in APRS++'s release notes on https:
 
 ## 0.1.0 (4), not yet uploaded
 
-Nothing yet.
+- About links to the source code on GitHub (https://github.com/khkremer/APRSpp-iOS).
 
 ## 0.1.0 (3), TestFlight internal, 2026-12-17
 
