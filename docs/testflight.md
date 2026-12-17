@@ -26,7 +26,7 @@ Before the first external build:
 - Done (2026-12-17): the source is public at https://github.com/khkremer/APRSpp-iOS and linked from the About screen
   (N4MAH's permission requires the source to stay available under the GPL; see `NOTICE`).
 - Done: the user guide and privacy policy are online at https://khk.net/apps/aprspp/ (from `docs/site/`;
-  republish after changes with `tools/update_web.sh`, which is not in git). Their contact address is aprspp@khk.net.
+  republish after changes with `tools/update_web.sh`, which is not in git). Their contact address is aprspp@khk.net (alias set up 2026-12-17).
 - Raise `CURRENT_PROJECT_VERSION` in `project.yml` after every upload, then `xcodegen generate`; tag the uploaded
   commit `build-<version>-<build>` and add the build to `CHANGES.md` (its notes are the start of What to Test).
 - Once the app is on the App Store (or the public TestFlight link is open), send Michael N4MAH the link: he offered to
@@ -57,7 +57,7 @@ Source code: https://github.com/khkremer/APRSpp-iOS
 
 ## Test Information → Feedback Email
 
-[YOUR EMAIL]
+aprspp@khk.net
 
 ## Test Information → Marketing URL (optional)
 
@@ -70,7 +70,7 @@ https://khk.net/apps/aprspp/privacy.html
 ## Beta App Review Information
 
 - Sign-in required: No
-- Contact: [YOUR NAME, PHONE, EMAIL]
+- Contact: Karl Heinz Kremer, aprspp@khk.net, phone: enter it in App Store Connect only (this file is public)
 
 Review notes:
 
