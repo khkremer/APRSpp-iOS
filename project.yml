@@ -30,7 +30,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: radio.k5khk.aprspp
         # Bump MARKETING_VERSION per release; CURRENT_PROJECT_VERSION per build given to anyone.
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "4"
         DEVELOPMENT_TEAM: 3J62X4A94X
         CODE_SIGN_STYLE: Automatic
         SWIFT_VERSION: "5.9"
@@ -80,7 +80,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: radio.k5khk.aprspp.widget
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "4"
         DEVELOPMENT_TEAM: 3J62X4A94X
         CODE_SIGN_STYLE: Automatic
         SWIFT_VERSION: "5.9"
