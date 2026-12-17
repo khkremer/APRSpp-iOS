@@ -27,7 +27,8 @@ Before the first external build:
   to stay available under the GPL; see `NOTICE`).
 - Done: the user guide and privacy policy are online at https://khk.net/apps/aprspp/ (from `docs/site/`;
   republish after changes with `tools/update_web.sh`, which is not in git). Their contact address is aprspp@khk.net.
-- Raise `CURRENT_PROJECT_VERSION` in `project.yml` for every upload, then `xcodegen generate`.
+- Raise `CURRENT_PROJECT_VERSION` in `project.yml` after every upload, then `xcodegen generate`; tag the uploaded
+  commit `build-<version>-<build>` and add the build to `CHANGES.md` (its notes are the start of What to Test).
 - Once the app is on the App Store (or the public TestFlight link is open), send Michael N4MAH the link: he offered to
   put it on aprs.linology.tech.
 
@@ -104,6 +105,15 @@ Review notes:
 ---
 
 ## What to Test (per build)
+
+Build 3 (internal):
+
+    New in this build (from APRS++ 1.0.10):
+    - Quit: the power button at the right end of the status line, or Settings > Quit APRS++... It asks
+      first, then stops the radio, the internet, GPS and beacons and shows a Start button. Does the radio
+      disconnect and the blue location indicator go away? Does Start bring everything back?
+    - Station icons from the alternate symbol table: LoRa iGates should no longer show as ambulances.
+
 
 First external build:
 

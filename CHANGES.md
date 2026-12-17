@@ -1,0 +1,34 @@
+# Release notes
+
+APRS++ for iOS, by build. Each build is tagged in git (`build-<version>-<build>`), so the source of any build
+given out can be found. Upstream changes are in APRS++'s release notes on https://aprs.linology.tech.
+
+## 0.1.0 (3), not yet uploaded
+
+Follows APRS++ 1.0.10.
+
+- Quit: the power button at the right end of the status line, or Settings → Quit APRS++…, stops the radio,
+  the internet, GPS, beacons, message retries and notifications. It asks first and warns about undelivered
+  messages and a running emergency beacon (quitting ends it). iOS apps can't close themselves, so a stopped
+  screen with Start APRS++ follows. (APRS++ 1.0.10)
+- Station icons from the alternate symbol table are now right: LoRa APRS iGates show as iGates instead of
+  ambulances, for example. (APRS++ 1.0.10)
+- The user guide links to Michael's APRS++ guide and describes Quit.
+
+## 0.1.0 (2), TestFlight internal, 2026-12-16
+
+- The widget kept falling behind in TestFlight builds, because iOS allows a widget only a limited number of
+  refreshes a day and the widget used them up on a 15-minute timer. It now refreshes when something changes
+  (status, messages, friends on the air), and its "ago" time counts by itself.
+- The Diagnostics report shows when the widget was last updated and how often, and any error writing its data.
+
+## 0.1.0 (1), TestFlight internal, 2026-12-16
+
+First build on TestFlight. Follows APRS++ 1.0.9. Changes from the builds run from Xcode before it:
+
+- Memory: the app could use several GB in the background (iOS ended it while driving with CarPlay). The map
+  no longer redraws on every message-queue check or while the app is off screen, and trails keep at most one
+  point every 15 seconds (2,000 per station).
+- A small status log (memory use, counts, connection state) for the Diagnostics report.
+- When nothing can be sent, the Beacon button says why (APRS-IS state, callsign, the Send on setting).
+- Privacy manifest for the App Store.
