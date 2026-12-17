@@ -20,8 +20,21 @@ Michael keeps `core/` shared between Android, Ubuntu and iOS: send fixes to the 
   telemetry, service bots (Winlink, QRX, OTA, APSPOT, APRS2SOTA), the 1200-baud AFSK modem, and the
   BTECH/Benshi radio protocol (UV-PRO and relatives). No UIKit; it builds and tests on the Mac.
 - `Tests/APRSCoreTests/`: the upstream unit tests, ported one for one, plus the upstream UV-PRO audio recording.
-- The upstream source is kept next to this repo, in `../upstream/aprsplus-1.0.10/` (not in git; 1.0.6, the first
-  version ported, is there too). The app follows APRS++ 1.0.10.
+- The app follows APRS++ 1.0.10. The upstream releases are kept next to this repo in a local git repo,
+  `../upstream/aprsplus` (one commit and tag per source tarball, from 1.0.6, the first version ported; not
+  published). `docs/upstream-map.md` says where each upstream file ended up here.
+
+## Following upstream
+
+When a new APRS++ release comes out, download its source tarball from aprs.linology.tech/source.html, then:
+
+    tools/upstream.sh import aprsplus-1.0.11-source.tar.gz   # commit + tag v1.0.11, then list what to check
+    tools/upstream.sh diff v1.0.10 v1.0.11 core/              # the upstream diff (any upstream path)
+    tools/upstream.sh check                                   # the map covers every upstream file
+
+`changes` lists each changed upstream file with the files here that took it over. Port `core/` changes first and
+run `swift test`. When done, set the `Ported:` line in `docs/upstream-map.md`, and add a row there for any new
+upstream file.
 
 ## Build and test
 
