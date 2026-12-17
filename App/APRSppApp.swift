@@ -94,6 +94,13 @@ struct ContentView: View {
             }
         }
         .onChange(of: engine.mapFocus) { _, call in if call != nil { tab = .map } }
+        .alert("Quit APRS++?", isPresented: Binding(get: { engine.askQuit }, set: { engine.askQuit = $0 })) {
+            Button("Quit", role: .destructive) { engine.quit() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(quitMessage)
+        }
+        .overlay { if engine.stopped { StoppedScreen() } }
         .confirmationDialog("Send emergency beacons?", isPresented: Binding(get: { engine.askEmergency }, set: { engine.askEmergency = $0 }), titleVisibility: .visible) {
             Button("Start emergency beacons", role: .destructive) { engine.setEmergency(true); tab = .map }
         } message: {
@@ -136,6 +143,38 @@ struct ContentView: View {
 }
 
 /// A one-line connection status, shown over the map and the packet list.
+extension ContentView {
+    /// What quitting cuts off: undelivered messages (they wait) and the emergency beacon.
+    var quitMessage: String {
+        var parts = ["This disconnects the radio and the internet and stops GPS, beacons and notifications until you start APRS++ again."]
+        let n = engine.pendingCount
+        if n == 1 { parts.append("1 message hasn't been delivered yet. It will go out when you start APRS++ again.") }
+        if n > 1 { parts.append("\(n) messages haven't been delivered yet. They'll go out when you start APRS++ again.") }
+        if engine.config.emergency { parts.append("The emergency beacon is on. Quitting stops it.") }
+        parts.append("Just leaving the app keeps APRS++ listening.")
+        // A word joiner between the plus signs: otherwise the alert may break "APRS++" after the first one.
+        return parts.joined(separator: "\n\n").replacingOccurrences(of: "APRS++", with: "APRS+\u{2060}+")
+    }
+}
+
+/// Shown after Quit, over everything. iOS apps can't close themselves, so this stays until Start.
+struct StoppedScreen: View {
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "power").font(.system(size: 48)).foregroundStyle(.secondary)
+            Text("APRS++ is stopped").font(.title2.bold())
+            Text("The radio, the internet, GPS and beacons are off." + (engine.pendingCount > 0 ? " Messages not delivered yet wait until you start again." : ""))
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Button("Start APRS++") { engine.resume() }.buttonStyle(.borderedProminent).padding(.top, 8)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground))
+    }
+}
+
 struct LinkStatusBar: View {
     @Environment(Engine.self) private var engine
 
@@ -146,6 +185,12 @@ struct LinkStatusBar: View {
                 Text("APRS-IS: " + engine.isState.label).lineLimit(1)
                 Spacer()
                 Text("\(engine.stations.count) stations").monospacedDigit()
+                // Quit (APRS++ 1.0.10): always asks first.
+                Button { engine.askQuit = true } label: {
+                    Image(systemName: "power").font(.caption.bold()).padding(.leading, 4)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Quit APRS++")
             }
             if engine.config.showWeather, let w = engine.nearestWeather {
                 HStack(spacing: 6) {

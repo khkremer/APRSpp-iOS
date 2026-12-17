@@ -15,13 +15,13 @@ Michael keeps `core/` shared between Android, Ubuntu and iOS: send fixes to the 
 
 ## Layout
 
-- `Sources/APRSCore/`: the APRS protocol layer, ported from APRS++ `core/` (Kotlin → Swift; unchanged from 1.0.6 to 1.0.9):
+- `Sources/APRSCore/`: the APRS protocol layer, ported from APRS++ `core/` (Kotlin → Swift; unchanged from 1.0.6 to 1.0.10):
   AX.25, KISS, APRS parsing and building, Mic-E, messaging, SmartBeaconing, digipeating, weather and
   telemetry, service bots (Winlink, QRX, OTA, APSPOT, APRS2SOTA), the 1200-baud AFSK modem, and the
   BTECH/Benshi radio protocol (UV-PRO and relatives). No UIKit; it builds and tests on the Mac.
 - `Tests/APRSCoreTests/`: the upstream unit tests, ported one for one, plus the upstream UV-PRO audio recording.
-- The upstream source is kept next to this repo, in `../upstream/aprsplus-1.0.9/` (not in git; 1.0.6, the first
-  version ported, is there too). The app follows APRS++ 1.0.9.
+- The upstream source is kept next to this repo, in `../upstream/aprsplus-1.0.10/` (not in git; 1.0.6, the first
+  version ported, is there too). The app follows APRS++ 1.0.10.
 
 ## Build and test
 

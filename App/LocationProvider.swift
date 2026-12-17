@@ -20,10 +20,21 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         setFast(false)
     }
 
+    /// False after [stop] (Quit), so a permission change doesn't start updates again.
+    private var running = false
+
     func start() {
+        running = true
         authorization = manager.authorizationStatus
         if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
         manager.startUpdatingLocation()
+    }
+
+    /// Quit: no more updates, and the background session ends (the blue location pill goes away).
+    func stop() {
+        running = false
+        manager.stopUpdatingLocation()
+        setBackground(false)
     }
 
     /// Keeps location updates, and so the whole app (APRS-IS, beacons, message retries), running in the
@@ -58,7 +69,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.authorization = status
-            if status == .authorizedWhenInUse || status == .authorizedAlways { self.manager.startUpdatingLocation() }
+            if self.running && (status == .authorizedWhenInUse || status == .authorizedAlways) { self.manager.startUpdatingLocation() }
         }
     }
 

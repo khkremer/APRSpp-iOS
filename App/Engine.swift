@@ -100,13 +100,16 @@ final class Engine {
         didSet {
             guard config != oldValue else { return }
             config.save()
-            if !config.sameLink(as: oldValue) { reconnect() } else { updateFilter() }
-            if !config.sameRadio(as: oldValue) { restartRadio() }
+            // After Quit nothing reconnects until Start.
+            if !stopped {
+                if !config.sameLink(as: oldValue) { reconnect() } else { updateFilter() }
+                if !config.sameRadio(as: oldValue) { restartRadio() }
+            }
             if config.radioDataChannel != oldValue.radioDataChannel, let l = radioLink { Task { await applyDataChannel(l) } }
             if config.beaconMode != oldValue.beaconMode || config.emergency != oldValue.emergency {
                 location.setFast(config.beaconMode == "smart" || config.emergency)
             }
-            if config.keepRunning != oldValue.keepRunning { location.setBackground(config.keepRunning) }
+            if config.keepRunning != oldValue.keepRunning && !stopped { location.setBackground(config.keepRunning) }
             if config.retryStepS != oldValue.retryStepS || config.maxTries != oldValue.maxTries { applyRetries() }
             if config.units != oldValue.units { Units.shared.metric = Units.resolve(config.units) }
         }
@@ -174,6 +177,13 @@ final class Engine {
     private var ticker: Task<Void, Never>?
     private var started = false
 
+    /// After Quit (APRS++ 1.0.10): radio, internet, GPS, beacons and retries are off until Start, and the app
+    /// shows a stopped screen. iOS apps can't close themselves; left like this, iOS suspends the app with nothing
+    /// running. The next launch starts normally, as on Android.
+    private(set) var stopped = false
+    /// Show "Quit APRS++?" (the power button, Settings): quitting always asks first.
+    var askQuit = false
+
     /// The app is on screen (scene active); set by the app. For the memory log, and the map draws nothing while false.
     var appActive = true
     @ObservationIgnored private var locationCount = 0
@@ -216,7 +226,7 @@ final class Engine {
         location.start()
         bluetooth.onStateChange = { [weak self] in
             // Bluetooth became ready (or was switched on again): connect if we should be and aren't.
-            guard let self, self.config.radioOn, self.radioLink == nil else { return }
+            guard let self, !self.stopped, self.config.radioOn, self.radioLink == nil else { return }
             self.restartRadio()
         }
         restartRadio()
@@ -238,6 +248,11 @@ final class Engine {
         }
         #endif
         reconnect()
+        startTicker()
+    }
+
+    private func startTicker() {
+        ticker?.cancel()
         ticker = Task { [weak self] in
             var n = 0
             while !Task.isCancelled {
@@ -258,9 +273,58 @@ final class Engine {
         }
     }
 
+    // MARK: - Quit (APRS++ 1.0.10)
+
+    /// Messages not delivered yet: they wait through Quit and go out after Start.
+    var pendingCount: Int { book.messages.filter(\.pending).count }
+
+    /// Stops everything: radio, internet, GPS, beacons, retries. An emergency beacon is ended first (with a
+    /// normal beacon, given a moment to go out), as upstream does, so it doesn't come back on at the next start.
+    func quit() {
+        guard !stopped else { return }
+        let wasEmergency = config.emergency
+        if wasEmergency { setEmergency(false) }
+        Task { @MainActor [weak self] in
+            if wasEmergency { try? await Task.sleep(for: .seconds(2)) }
+            self?.shutDown()
+        }
+    }
+
+    private func shutDown() {
+        guard !stopped else { return }
+        stopped = true
+        ticker?.cancel(); ticker = nil
+        retry?.cancel(); retry = nil
+        link?.close(); link = nil
+        isState = .off
+        radioRetry?.cancel(); radioRetry = nil
+        closeRadio()
+        stopModem()
+        radioState = .off
+        location.stop()
+        saveHistory(force: true)
+        book.save()
+        updateWidget()
+        note("Quit: radio, internet, GPS and beacons stopped")
+        MemoryLog.write("quit  mem \(MemoryLog.footprintMB()) MB")
+    }
+
+    /// Start after Quit.
+    func resume() {
+        guard stopped else { return }
+        stopped = false
+        note("Started again")
+        MemoryLog.write("start again")
+        location.setBackground(config.keepRunning)
+        location.start()
+        restartRadio()
+        reconnect()
+        startTicker()
+    }
+
     /// Back in the foreground: a link that died while suspended is replaced straight away.
     func becameActive() {
-        guard started else { return }
+        guard started, !stopped else { return }
         switch isState {
         case .failed: reconnect()
         case .connected where Date().timeIntervalSince(lastLineAt) > 60: reconnect()
@@ -600,7 +664,7 @@ final class Engine {
 
     /// Restarts the modem when the audio route changes (the interface plugged in or out).
     func audioRouteChanged() {
-        guard config.radioOn, config.radioKind == "audio" else { return }
+        guard !stopped, config.radioOn, config.radioKind == "audio" else { return }
         note("Audio route changed: restarting the modem")
         restartRadio()
     }
@@ -954,6 +1018,9 @@ final class Engine {
         case "show":
             // Debug builds only, for screenshots: aprspp://show/stations, aprspp://show/station/CALL, aprspp://show/radio.
             let parts = url.pathComponents.filter { $0 != "/" }
+            // show/quit: the Quit question; show/stopped: quit straight away (to test the stopped screen).
+            if parts == ["quit"] { askQuit = true; return }
+            if parts == ["stopped"] { quit(); return }
             show = parts.isEmpty ? nil : parts.joined(separator: "/")
         #endif
         default: break
@@ -1156,6 +1223,7 @@ final class Engine {
 
     /// Emergency on: the first emergency beacon now. Off: a normal beacon tells everyone it's over.
     func setEmergency(_ on: Bool) {
+        if on && stopped { resume() }
         config.emergency = on
         beaconNow()
     }

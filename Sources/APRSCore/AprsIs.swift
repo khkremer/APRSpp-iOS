@@ -57,6 +57,8 @@ public enum AprsIs {
 }
 
 /// A few common APRS symbols as emoji; anything else shows a dot (APRS++'s Symbols table).
+/// Common APRS symbols as emoji, from the primary ("/") or alternate table; anything else shows a dot or a diamond.
+/// (APRS++ keeps this in the app's Setup.kt; 1.0.10 added the alternate table.)
 public enum Symbols {
     private static let primary: [Character: String] = [
         "[": "🚶", ">": "🚗", "-": "🏠", "k": "🛻", "b": "🚲", "<": "🏍️", "j": "🚙", "v": "🚐",
@@ -65,6 +67,14 @@ public enum Symbols {
         ";": "⛺", "y": "🏡", "h": "🏥", "l": "💻", "$": "☎️", "I": "🖥️", "'": "✈️", "g": "🪂", "n": "📍",
         ".": "❌", ":": "🔥", "o": "🏛️", "+": "➕", "!": "🚔",
     ]
+    /// The alternate table ("\\", or an overlay letter or digit in its place), which means different things for the
+    /// same characters.
+    private static let alternate: [Character: String] = [
+        ">": "🚗", "k": "🚙", "u": "🚚", "v": "🚐", "s": "🚢", "^": "✈️", "-": "🏠", "z": "🏚️",
+        "0": "🔵", "8": "📶", "n": "🔺", "c": "🔺", "i": "◾", "j": "🚧", "r": "🚻", "w": "🌊",
+        "t": "🌪️", "T": "⛈️", "U": "☀️", "H": "🌫️", "e": "🌨️", "y": "🌪️", "L": "🗼", "N": "🛟",
+        "O": "🚀", "P": "🅿️", "R": "🍴", "C": "⚓", "X": "💊", "W": "🏢", "'": "💥", "a": "🔶",
+    ]
 
     public static func emoji(table: Character, symbol: Character) -> String {
         switch symbol {
@@ -72,8 +82,11 @@ public enum Symbols {
         case "&": return "📶"
         case "_": return "🌦️"
         default:
-            if table == "\\" && symbol == "!" { return "🆘" }
-            return primary[symbol] ?? (table == "/" ? "•" : "◆")
+            if table == "/" { return primary[symbol] ?? "•" }
+            if symbol == "!" { return "🆘" }
+            // "La": the red ARES diamond with an L is what LoRa APRS iGates use.
+            if symbol == "a" && table == "L" { return "📶" }
+            return alternate[symbol] ?? "◆"
         }
     }
 }

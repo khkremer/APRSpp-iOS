@@ -198,6 +198,10 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    Button("Quit APRS++…", role: .destructive) { engine.askQuit = true }
+                } footer: { Text("Stops the radio, the internet, GPS, beacons and notifications until you start APRS++ again. Just leaving the app keeps it listening.") }
+
+                Section {
                     NavigationLink("Diagnostics report") { DiagnosticsScreen() }
                 } footer: { Text("For when something isn't working: a summary of every part of the station, to copy or share.") }
 

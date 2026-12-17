@@ -32,4 +32,18 @@ struct AprsIsTests {
         #expect(Symbols.emoji(table: "/", symbol: "Q") == "•")
         #expect(Symbols.emoji(table: "S", symbol: "Q") == "◆")
     }
+
+    /// APRS++ 1.0.10: the alternate table has its own meanings; "La" (LoRa APRS iGates) isn't an ambulance.
+    @Test func alternateTableSymbols() {
+        #expect(Symbols.emoji(table: "/", symbol: "a") == "🚑")
+        #expect(Symbols.emoji(table: "L", symbol: "a") == "📶")
+        #expect(Symbols.emoji(table: "\\", symbol: "a") == "🔶")
+        #expect(Symbols.emoji(table: "/", symbol: "!") == "🚔")
+        #expect(Symbols.emoji(table: "\\", symbol: "!") == "🆘")
+        #expect(Symbols.emoji(table: "\\", symbol: "n") == "🔺")
+        #expect(Symbols.emoji(table: "/", symbol: "n") == "📍")
+        #expect(Symbols.emoji(table: "\\", symbol: "s") == "🚢")
+        #expect(Symbols.emoji(table: "\\", symbol: "#") == "📡")
+        #expect(Symbols.emoji(table: "\\", symbol: "Q") == "◆")
+    }
 }

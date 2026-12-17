@@ -172,3 +172,12 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Background: with Keep running on, messages still arrive and notify with the screen off
 - [ ] Settings → Diagnostics report shows version 0.1.0 and the Memory section
 - [ ] TestFlight feedback: take a screenshot in the app → Share Beta Feedback reaches App Store Connect (TestFlight → Feedback)
+
+## APRS++ 1.0.10 changes
+- [ ] Power button (right end of the status line on Map, Packets and station pages) and Settings → Quit APRS++… both ask "Quit APRS++?"; Cancel changes nothing
+- [ ] Quit: the stopped screen appears; the blue location pill goes away; the radio disconnects (its Bluetooth icon); the iGate log shows nothing more from your call; the widget shows radio and internet off
+- [ ] With a message not yet delivered, the question says it waits; after Start APRS++ it goes out
+- [ ] With the emergency beacon on, the question says quitting stops it; after Quit a normal beacon went out (aprs.fi shows no emergency) and it stays off after Start
+- [ ] Start APRS++: APRS-IS connects, the radio reconnects, GPS and beacons resume
+- [ ] Quit, leave the app, open it again from the Home Screen: still stopped (until iOS closed it in the meantime; then it starts normally)
+- [ ] Stations with alternate-table symbols show their own icons: LoRa iGates ("La") as 📶, not 🚑; \n as 🔺, \s as 🚢
