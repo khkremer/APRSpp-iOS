@@ -181,3 +181,10 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] Start APRS++: APRS-IS connects, the radio reconnects, GPS and beacons resume
 - [x] Quit, leave the app, open it again from the Home Screen: still stopped (until iOS closed it in the meantime; then it starts normally)
 - [ ] Stations with alternate-table symbols show their own icons: LoRa iGates ("La") as 📶, not 🚑; \n as 🔺, \s as 🚢
+
+## Engine split (branch engine-split: history, widget and memory log moved out of Engine.swift)
+- [x] Simulator, 2026-12-17: saved history loads (422 stations, 24k track points), is saved every minute, and the memory log keeps writing; map redraws about one per packet in the foreground (as before) and none in the background
+- [ ] Phone: map, station pages (track, weather, telemetry), Packets and the Stations list look as before after a restart
+- [ ] Settings → Clear history empties the map and lists; with messages, the conversations too
+- [ ] Widget: still follows radio/internet status and new messages in the background; Diagnostics shows "Widget: … N updates"
+- [ ] Diagnostics "== Memory ==" lines still list stations, track points and packets

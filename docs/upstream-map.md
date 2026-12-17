@@ -54,11 +54,14 @@ Sources/APRSCore/Text.swift has no upstream file: it holds the helpers that let 
 
 ## App
 
-The Android app's code is spread differently here; several Swift files take parts of one Kotlin file.
+The Android app's code is spread differently here; several Swift files take parts of one Kotlin file. App/Engine.swift
+follows upstream's Engine.kt section by section; keep it that way, so upstream changes land in the same place. What
+Android does outside Engine.kt stays outside it here too: the database (App/History.swift), the widget
+(App/WidgetPublisher.swift), and the iOS-only memory log (App/MemoryLog.swift).
 
 | Upstream | Port |
 |---|---|
-| `app/data/Db.kt` | App/Engine.swift (Station), Sources/APRSCore/MessageBook.swift (Message), App/Friends.swift, App/MyObjects.swift, App/History.swift (positions, weather, telemetry) |
+| `app/data/Db.kt` | App/Engine.swift (Station), Sources/APRSCore/MessageBook.swift (Message), App/Friends.swift, App/MyObjects.swift, App/History.swift (HistoryStore: stations, tracks, weather, telemetry, packets) |
 | `app/data/Secrets.kt` | App/Keychain.swift |
 | `app/data/Settings.kt` | App/Config.swift |
 | `app/data/Tactical.kt` | Sources/APRSCore/Tactical.swift |
@@ -71,7 +74,7 @@ The Android app's code is spread differently here; several Swift files take part
 | `app/radio/Links.kt` | Sources/APRSCore/RadioLink.swift (RadioLink), App/AprsIsLink.swift, Sources/APRSCore/AprsIs.swift (AprsIsLink) |
 | `app/radio/MessageActionReceiver.kt` | App/Engine.swift (notification actions), App/APRSppApp.swift |
 | `app/radio/Transport.kt` | App/Bluetooth.swift (BleTransport; Bluetooth Classic isn't open to iOS apps) |
-| `app/ui/AprsWidget.kt` | Widget/APRSWidget.swift, Shared/WidgetSnapshot.swift, App/Engine.swift (updateWidget) |
+| `app/ui/AprsWidget.kt` | Widget/APRSWidget.swift, Shared/WidgetSnapshot.swift, App/WidgetPublisher.swift |
 | `app/ui/Friends.kt` | App/FriendsScreen.swift |
 | `app/ui/Gps.kt` | App/RadioScreen.swift (RadioGpsSwitch); GpsDot, the GPS status in the top bar, is not ported |
 | `app/ui/Guided.kt` | App/ServicesScreens.swift |

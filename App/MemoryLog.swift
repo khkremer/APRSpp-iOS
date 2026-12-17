@@ -102,3 +102,33 @@ enum MemoryLog {
         return true
     }
 }
+
+/// Checked every 5 s: writes a memory log line each minute, and straight away when memory has grown 150 MB since
+/// the last line (to catch a climb before iOS kills the app). Each line says what the app was doing.
+@MainActor
+final class MemoryMonitor {
+    /// Location updates so far (counted by the engine).
+    var locationCount = 0
+    private var last = (mb: 0, loc: 0, rf: 0, inet: 0, map: 0, mapBg: 0)
+    private var warned = false
+
+    /// Returns a note for the user the first time memory passes 1 GB.
+    func check(minute: Bool, engine e: Engine) -> String? {
+        let mb = MemoryLog.footprintMB()
+        let climbing = mb > last.mb + 150
+        guard minute || climbing else { return nil }
+        let trackPoints = e.tracks.values.reduce(0) { $0 + $1.count }
+        let longest = e.tracks.max { $0.value.count < $1.value.count }
+        let line = "\(e.appActive ? "fg" : "bg")  mem \(mb) MB  threads \(MemoryLog.threadCount())  regions \(MemoryLog.regionCount())"
+            + "  since last: loc \(locationCount - last.loc) rf \(e.rfHeard - last.rf) inet \(e.isHeard - last.inet)"
+            + " map \(RenderCount.map - last.map) (bg \(RenderCount.mapInBackground - last.mapBg))"
+            + "  stations \(e.stations.count) trackpts \(trackPoints)" + (longest.map { " (most \($0.value.count) \($0.key))" } ?? "")
+            + "  packets \(e.packets.count) log \(e.log.count) msgs \(e.book.messages.count)"
+            + "  inet \(e.isState.label) radio \(e.radioState.label)" + (climbing && !minute ? "  CLIMBING" : "")
+        MemoryLog.write(line)
+        last = (mb, locationCount, e.rfHeard, e.isHeard, RenderCount.map, RenderCount.mapInBackground)
+        guard mb > 1000 && !warned else { return nil }
+        warned = true
+        return "Memory use is high (\(mb) MB). Please send the Diagnostics report (Settings)."
+    }
+}
