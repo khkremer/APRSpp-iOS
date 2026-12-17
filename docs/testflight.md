@@ -11,7 +11,7 @@ Internal testing (you and up to 100 team members; no review):
    2026-12-16): it needs a Security Assessment and an AIGC declaration filed in China, not practical for this app.
 2. Xcode: scheme APRSpp, destination "Any iOS Device (arm64)", Product → Archive. In the Organizer: Distribute App →
    App Store Connect → Upload (automatic signing makes the distribution certificate and profiles).
-3. Wait for the email that the build has processed (5–30 min). Export compliance is answered by
+3. Wait for the email that the build has processed (5 to 30 minutes). Export compliance is answered by
    ITSAppUsesNonExemptEncryption = NO in Info.plist.
 4. TestFlight tab → Internal Testing → + group, add yourself, add the build. Install it with the TestFlight app.
 
@@ -44,8 +44,9 @@ It works through a radio and/or the internet (APRS-IS):
 - Any radio through a Digirig or other USB audio interface (VOX keying)
 - APRS-IS over the internet, with no radio at all
 
-It is the iOS port of APRS++ for Android by Michael N4MAH, ported by Karl Heinz Kremer, K5KHK. Free software
-under the GNU GPL, published with Michael's permission. Free, with no ads, no in-app purchases, no account and no tracking.
+It is the iOS port of APRS++ for Android by Michael N4MAH, ported by Karl Heinz Kremer, K5KHK. It is free software
+under the GNU GPL, published with Michael's permission. The app costs nothing and has no ads, in-app purchases,
+account or tracking.
 
 Listening needs no licence: leave the callsign empty and the app shows a receive-only feed from APRS-IS.
 Sending, on the radio or through the internet, needs an amateur radio licence.
@@ -67,7 +68,7 @@ https://khk.net/apps/aprspp/privacy.html
 
 ## Beta App Review Information
 
-- Sign-in required: **No**
+- Sign-in required: No
 - Contact: [YOUR NAME, PHONE, EMAIL]
 
 Review notes:
@@ -104,10 +105,11 @@ Review notes:
 
 ## What to Test (per build)
 
-Build 1:
+First external build:
 
-    Thanks for testing APRS++ for iOS! Send feedback with a screenshot from TestFlight (take a screenshot in the
-    app), or send the report from Settings > Diagnostics report > Share when something isn't working.
+    Thanks for testing APRS++ for iOS! To send feedback, take a screenshot in the app and TestFlight offers to
+    send it with your comment. When something isn't working, also email the diagnostics report to
+    aprspp@khk.net (Settings > Diagnostics report > Share).
 
     Please try:
     - Setup: your callsign with SSID, "Allow sending", and APRS-IS. Does the status line show what's connected?
@@ -115,9 +117,10 @@ Build 1:
       after the radio is switched off and on, battery, the APRS channel, the radio's GPS.
     - A Digirig or other USB audio interface with VOX: receiving, and sending without clipped packets.
     - Messages: sending, delivery ticks, retries, replying from the notification, groups and bulletins.
-    - Beacons: fixed, smart and custom; "who heard you".
+    - Beacons: fixed, smart and custom. After tapping Beacon on the map, does it list the digipeaters that
+      repeated you?
     - Running in the background with the screen locked: are messages still received and beacons still sent?
-    - The home-screen widget.
+    - The Home Screen widget.
     - The map: trails, tapping stations, long-press to set your position or place an object.
 
     Known gaps: no offline maps (the map uses Apple Maps), no Bluetooth Classic radios or TNCs, and a Digirig
@@ -129,7 +132,8 @@ Build 1:
 
     APRS++, N4MAH's free APRS app for Android, now has an iPhone version, and the public beta is open on
     TestFlight. It works with Bluetooth LE radios (BTECH UV-PRO, Radioddity GA-5WB, Vero VR-N76 and relatives),
-    Bluetooth LE KISS TNCs, a Digirig, or just the internet (APRS-IS). Free, no ads, no account, open source.
+    Bluetooth LE KISS TNCs, a Digirig, or just the internet (APRS-IS). It's free and open source, with no ads
+    and no account.
 
     Join from your iPhone: [PUBLIC LINK]
     User guide: https://khk.net/apps/aprspp/

@@ -14,37 +14,37 @@
          style="height: 1.2em; vertical-align: middle; border-radius: 20%;">
     APRS++ for iOS
 </h1>
-<p class="subtitle">User Guide - an APRS station for iPhone</p>
+<p class="subtitle">User guide</p>
 
-<p>APRS++ for iOS is a free APRS station for iPhone and iPad: messages that tell you they arrived, friends, a map of the stations around you, position beacons and objects, and services such as Winlink email. It works through a radio and/or the internet. It is the iOS port of <a href="https://aprs.linology.tech">APRS++ for Android</a> by Michael N4MAH, ported by Karl Heinz Kremer, K5KHK - free software under the GNU GPL, published with Michael's permission.</p>
+<p>APRS++ for iOS is a free APRS station for iPhone and iPad: messages that tell you they arrived, friends, a map of the stations around you, position beacons and objects, and services such as Winlink email. It works through a radio and/or the internet. It is the iOS port of <a href="https://aprs.linology.tech">APRS++ for Android</a> by Michael N4MAH, ported by Karl Heinz Kremer, K5KHK. It is free software under the GNU GPL, published with Michael's permission.</p>
 
 <nav>
     <strong>Contents</strong>
     <ul>
-        <li><a href="#requirements">What You Need</a></li>
-        <li><a href="#first">The First Start</a></li>
-        <li><a href="#callsign">Your Callsign</a></li>
-        <li><a href="#aprsis">The Internet (APRS-IS)</a></li>
-        <li><a href="#radio">Connecting Your Radio</a></li>
+        <li><a href="#requirements">What you need</a></li>
+        <li><a href="#first">The first start</a></li>
+        <li><a href="#callsign">Your callsign</a></li>
+        <li><a href="#aprsis">The internet (APRS-IS)</a></li>
+        <li><a href="#radio">Connecting your radio</a></li>
         <li><a href="#messages">Messages</a></li>
-        <li><a href="#friends">Friends &amp; Tactical Names</a></li>
-        <li><a href="#groups">Groups, Bulletins &amp; Nets</a></li>
+        <li><a href="#friends">Friends and tactical names</a></li>
+        <li><a href="#groups">Groups, bulletins and nets</a></li>
         <li><a href="#services">Services</a></li>
-        <li><a href="#map">The Map</a></li>
-        <li><a href="#stations">Stations &amp; Packets</a></li>
-        <li><a href="#beacons">Position Beacons</a></li>
+        <li><a href="#map">The map</a></li>
+        <li><a href="#stations">Stations and packets</a></li>
+        <li><a href="#beacons">Position beacons</a></li>
         <li><a href="#digipeater">Digipeater</a></li>
-        <li><a href="#background">Running in the Background</a></li>
+        <li><a href="#background">Running in the background</a></li>
         <li><a href="#units">Units</a></li>
-        <li><a href="#widget">The Home-Screen Widget</a></li>
-        <li><a href="#emergency">Emergency Beacon</a></li>
-        <li><a href="#trouble">When Something Isn't Working</a></li>
+        <li><a href="#widget">The Home Screen widget</a></li>
+        <li><a href="#emergency">Emergency beacon</a></li>
+        <li><a href="#trouble">When something isn't working</a></li>
         <li><a href="#android">Differences from APRS++ for Android</a></li>
     </ul>
 </nav>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="requirements">What You Need</h2>
+<h2 id="requirements">What you need</h2>
 
 <ul>
     <li>An iPhone or iPad running iOS 17 or later</li>
@@ -56,13 +56,13 @@
             <li>Any radio connected through a <strong>Digirig</strong> or another USB audio interface, keyed by VOX</li>
         </ul>
     </li>
-    <li>To send anything - messages, beacons, objects - on the radio <em>or</em> through the internet: an <strong>amateur radio licence</strong> and its callsign</li>
+    <li>To send anything (messages, beacons, objects) on the radio <em>or</em> through the internet: an <strong>amateur radio licence</strong> and its callsign</li>
 </ul>
 
 <div class="tip"><p><strong>Listening needs no licence.</strong> Without a callsign the app shows a receive-only feed from APRS-IS: the map fills with the stations around you, and nothing is sent.</p></div>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="first">The First Start</h2>
+<h2 id="first">The first start</h2>
 
 <p>The app asks to use your location. Choose <strong>Allow While Using App</strong>: the app uses it to show the stations near you and, only once you turn beacons on, to send your position. Later it asks for notifications (for messages and alerts) and, when you first connect a radio, for Bluetooth.</p>
 
@@ -76,10 +76,10 @@
     <tr><td><strong>Settings</strong></td><td>Your station, APRS-IS, the radio, beacons, messages and more</td></tr>
 </table>
 
-<p>The status line at the top shows what is connected: the radio, APRS-IS, and - if you turn it on - the weather reported by the nearest weather station.</p>
+<p>The status line at the top shows what is connected: the radio, APRS-IS and, if you turn it on, the weather reported by the nearest weather station.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="callsign">Your Callsign</h2>
+<h2 id="callsign">Your callsign</h2>
 
 <p>In <strong>Settings → Station</strong>, enter your callsign with an SSID, for example <code>K5KHK-7</code>. The SSID tells others what kind of station it is; common ones are <code>-7</code> for a handheld, <code>-9</code> for a car and no SSID for a home station.</p>
 
@@ -93,7 +93,7 @@
 <div class="warn"><p><strong>Everything on APRS is public.</strong> Anyone listening on the radio can read your messages and see your beacons, and websites such as aprs.fi show and keep them. Send nothing you want to keep private.</p></div>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="aprsis">The Internet (APRS-IS)</h2>
+<h2 id="aprsis">The internet (APRS-IS)</h2>
 
 <p>APRS-IS is the internet side of APRS: iGates pass what they hear on the radio to it, and it carries messages around the world. <strong>Settings → APRS-IS → Connect to APRS-IS</strong> is on from the start.</p>
 
@@ -104,7 +104,7 @@
 </ul>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="radio">Connecting Your Radio</h2>
+<h2 id="radio">Connecting your radio</h2>
 
 <p>Open <strong>Settings → Radio</strong> and turn on <strong>Use a radio</strong>. Under <strong>Radio type</strong>, choose <em>Bluetooth</em> for a Bluetooth radio or TNC, or <em>Audio interface</em> for a Digirig.</p>
 
@@ -172,7 +172,7 @@
 </ul>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="friends">Friends &amp; Tactical Names</h2>
+<h2 id="friends">Friends and tactical names</h2>
 
 <p>Friends are in <strong>Messages → ☰ → Friends</strong>. Tap <strong>+</strong> to add a callsign, or turn on the <strong>Friend</strong> switch on a station's page. Friends are followed over the internet wherever they are, and are listed first.</p>
 <ul>
@@ -180,14 +180,14 @@
     <li><strong>Alert when within</strong>: a notification when the friend comes within a distance of you (1 to 25 miles, or 2 to 25 km).</li>
     <li><strong>Settings → Friends → Alert when a friend is back on the air</strong>: a notification when a friend is heard after a few hours of silence.</li>
 </ul>
-<p><strong>Tactical names</strong> ("Shelter 3", "Net Control") show instead of callsigns - useful at events. Set one on a station's page; the list is in Settings → Friends, and <em>Share these names</em> sends them to other stations as a TACTICAL message.</p>
+<p><strong>Tactical names</strong> ("Shelter 3", "Net Control") show instead of callsigns, which helps at events. Set one on a station's page; the list is in Settings → Friends, and <em>Share these names</em> sends them to other stations as a TACTICAL message.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="groups">Groups, Bulletins &amp; Nets</h2>
+<h2 id="groups">Groups, bulletins and nets</h2>
 
 <p>In <strong>Messages → ☰ → Groups &amp; bulletins</strong>:</p>
 <ul>
-    <li><strong>RF groups</strong> work like the message groups on Kenwood and Yaesu radios: a post addressed to the group's name shows on every station listening for it. Radio only, local, nothing to join.</li>
+    <li><strong>RF groups</strong> work like the message groups on Kenwood and Yaesu radios: a post addressed to the group's name shows on every station listening for it. They work only on the radio, with the stations nearby, and there is nothing to join.</li>
     <li><strong>Internet groups</strong> are run by the ANSRVR server: a post reaches everyone in the group, wherever they are. Joining lasts 12 hours, and posting renews it. The conversation's menu has <em>Join or renew</em>, <em>Who's in it</em> and <em>Leave</em>.</li>
     <li><strong>Bulletins</strong> heard nearby (BLN0-9, announcements, group bulletins) collect here. Writing in a bulletin room sends a bulletin.</li>
 </ul>
@@ -205,7 +205,7 @@
 </ul>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="map">The Map</h2>
+<h2 id="map">The map</h2>
 
 <p>The map shows each station with its APRS symbol. Tap a station for its page.</p>
 
@@ -217,19 +217,19 @@
 
 <ul>
     <li><strong>Trails</strong>: the path of moving stations.</li>
-    <li><strong>Heard direct</strong>: only stations your radio heard directly, without a digipeater - shows your radio's real range.</li>
+    <li><strong>Heard direct</strong>: only stations your radio heard directly, without a digipeater. This shows your radio's real range.</li>
     <li><strong>Radio only</strong>: hide stations that came over the internet.</li>
     <li><strong>Objects</strong>: the objects you placed.</li>
 </ul>
 <p><strong>Touch and hold the map</strong> for:</p>
 <ul>
-    <li><strong>Set my location here</strong>: beacons use this spot instead of GPS - good for a fixed station indoors. Settings → Position switches back to GPS.</li>
-    <li><strong>Place an object here…</strong>: an object (SHELTER3, ROADBLOCK) shows on everyone's map. Choose a symbol and how often it is sent; it can start at a set time. <em>Remove</em> sends it as removed so it disappears from other maps too.</li>
+    <li><strong>Set my location here</strong>: beacons use this spot instead of GPS, which suits a fixed station indoors. Settings → Position switches back to GPS.</li>
+    <li><strong>Place an object here…</strong>: an object (SHELTER3, ROADBLOCK) shows on everyone's map. Choose a symbol, how often it is sent, and when it goes away: after a few hours, at a set date and time, or only when you remove it. Removing it (swipe it in the Objects list) sends it as removed, so it disappears from other maps too.</li>
 </ul>
-<p>The line at the bottom shows your last beacon and which digipeaters repeated it.</p>
+<p><strong>Beacon</strong> sends your position right away. The message that follows shows when your last beacon went out and which digipeaters repeated it.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="stations">Stations &amp; Packets</h2>
+<h2 id="stations">Stations and packets</h2>
 
 <img class="screenshot"
 	src="images/iphone-stations.png"
@@ -251,7 +251,7 @@
 <p>The <strong>Packets</strong> tab shows every packet as it arrives; <em>Raw</em> shows them as sent. Settings → History sets how many days stations and packets are kept (tracks at most a day).</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="beacons">Position Beacons</h2>
+<h2 id="beacons">Position beacons</h2>
 
 <p>Beacons tell other stations where you are. They are off until you choose a mode in <strong>Settings → Position beacons → Automatic beacons</strong>:</p>
 <ul>
@@ -264,7 +264,7 @@
     <li><strong>Answer position requests</strong>: reply when a station asks where you are.</li>
     <li><strong>Settings → Position → Beacons use</strong>: the phone's GPS, the radio's GPS, or a spot set on the map.</li>
 </ul>
-<p>The map's bottom line shows the last beacon and the digipeaters that repeated it, so you can see whether you were heard.</p>
+<p>To see whether you were heard, tap <strong>Beacon</strong> on the map: its message lists the digipeaters that repeated your last beacon.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="digipeater">Digipeater</h2>
@@ -272,7 +272,7 @@
 <p><strong>Settings → Radio → Digipeater</strong> relays other stations' packets on your radio, for areas where no digipeater hears them. <em>Fill-in</em> (WIDE1-1) suits a home or field station; <em>Wide</em> only where a wide-area digipeater is missing. It needs sending on.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="background">Running in the Background</h2>
+<h2 id="background">Running in the background</h2>
 
 <p>With <strong>Settings → Background → Keep running in the background</strong> on (the default), APRS-IS, beacons and message retries carry on while you use other apps or the phone is locked. iOS shows the blue location pill in the status bar while it runs. It costs some battery.</p>
 <p>With it off, the app pauses when you leave it. A connected Bluetooth radio still wakes it for incoming packets and messages; APRS-IS and timed beacons wait until you come back.</p>
@@ -285,27 +285,27 @@
 <p><strong>Settings → Units</strong>: <em>Miles, °F</em> or <em>Kilometres, °C</em>, for distances, speeds, temperature and rain everywhere in the app. <em>Automatic</em> (the default) follows your phone's region. APRS itself always carries knots, °F and inches; this only changes how they are shown.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="widget">The Home-Screen Widget</h2>
+<h2 id="widget">The Home Screen widget</h2>
 
-<p>Touch and hold the home screen, tap <strong>Edit → Add Widget</strong>, and choose <strong>APRS++</strong>. The small widget shows whether the radio and the internet are connected, the last message and the unread count; the medium one adds the friends on the air. Tap the message to open its conversation. <em>Emergency…</em> opens the app's confirmation - it never starts an emergency by itself.</p>
+<p>Touch and hold the home screen, tap <strong>Edit → Add Widget</strong>, and choose <strong>APRS++</strong>. The small widget shows whether the radio and the internet are connected, the last message and the unread count; the medium one adds the friends on the air. Tap the message to open its conversation. <em>Emergency…</em> only opens the app's confirmation; the widget never starts an emergency by itself.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="emergency">Emergency Beacon</h2>
+<h2 id="emergency">Emergency beacon</h2>
 
 <p><strong>Settings → Emergency</strong> (or the widget) asks you to confirm, then beacons every minute with the Mic-E EMERGENCY status, which alerts every station and APRS program nearby. <strong>Only for a real emergency.</strong> Turn the switch off to stop.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
-<h2 id="trouble">When Something Isn't Working</h2>
+<h2 id="trouble">When something isn't working</h2>
 
 <ul>
-    <li><strong>Settings → Diagnostics report</strong> goes through every part of the station - callsign, internet, radio and its settings, position, beacons, messages, the widget - and says what is wrong. <em>Share</em> sends the report, for example with your feedback.</li>
+    <li><strong>Settings → Diagnostics report</strong> goes through every part of the station (callsign, internet, radio and its settings, position, beacons, messages, the widget, memory use) and says what is wrong. <em>Share</em> sends the report, for example with your feedback.</li>
     <li><strong>Settings → Log</strong> shows what the app has been doing: connections, retries, errors.</li>
     <li>No stations from the radio: check the radio's volume and squelch (Digirig), or the warnings on the radio screen.</li>
     <li>Messages not delivered: check that the status line shows a radio or a <em>verified</em> APRS-IS connection, and that <em>Allow sending</em> is on.</li>
     <li>The radio doesn't connect: close the radio's own app, switch the radio off and on, and check that Bluetooth is allowed for APRS++ in the Settings app.</li>
 </ul>
 
-<div class="tip"><p><strong>Beta testers:</strong> send feedback from TestFlight - take a screenshot in the app and TestFlight offers to send it - and attach the diagnostics report when something isn't working.</p></div>
+<div class="tip"><p><strong>Beta testers:</strong> to send feedback, take a screenshot in the app and TestFlight offers to send it with your comment. When something isn't working, also send the diagnostics report: tap <em>Share</em> in Settings → Diagnostics report and email it to <a href="mailto:aprspp@khk.net">aprspp@khk.net</a>.</p></div>
 
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="android">Differences from APRS++ for Android</h2>
@@ -313,7 +313,7 @@
 <table>
     <tr><th>Android</th><th>iOS</th></tr>
     <tr><td>Offline maps (OpenStreetMap, Mapsforge)</td><td>Apple Maps; no offline map download in the app</td></tr>
-    <tr><td>Bluetooth Classic radios and TNCs</td><td>Bluetooth LE only - iOS doesn't allow apps to use Bluetooth Classic serial devices</td></tr>
+    <tr><td>Bluetooth Classic radios and TNCs</td><td>Bluetooth LE only (iOS doesn't let apps use Bluetooth Classic serial devices)</td></tr>
     <tr><td>Digirig PTT by serial line or CM108</td><td>VOX only</td></tr>
     <tr><td>Update check</td><td>Updates come through TestFlight or the App Store</td></tr>
     <tr><td>Setup screen</td><td>Settings tab</td></tr>
@@ -321,8 +321,8 @@
 
 <!-- ═══════════════════════════════════════════════ -->
 <footer>
-    <p>APRS++ for iOS - the iOS port of <a href="https://aprs.linology.tech">APRS++</a> by Michael N4MAH, ported by Karl Heinz Kremer, K5KHK. APRS was created by Bob Bruninga, WB4APR (SK).</p>
-    <p>APRS++ for iOS - <a href="./privacy.html">Privacy Policy</a></p>
+    <p>APRS++ for iOS is the iOS port of <a href="https://aprs.linology.tech">APRS++</a> by Michael N4MAH, ported by Karl Heinz Kremer, K5KHK. APRS was created by Bob Bruninga, WB4APR (SK).</p>
+    <p><a href="./privacy.html">Privacy policy</a></p>
     <p>Questions or feedback: <a href="mailto:aprspp@khk.net">aprspp@khk.net</a></p>
 </footer>
 
