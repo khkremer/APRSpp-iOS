@@ -143,15 +143,18 @@ final class Engine {
 
     let location = LocationProvider()
     let bluetooth = Bluetooth()
+    /// A TNC on the network (KISS over TCP), when that's the radio type.
+    private let tcpTnc = TcpTnc()
 
     enum RadioState: Equatable {
-        case off, noRadio, bluetoothOff, connecting, waiting, connected
+        case off, noRadio, noAddress, bluetoothOff, connecting, waiting, connected
         case reconnecting(String)
 
         var label: String {
             switch self {
             case .off: return "Off"
             case .noRadio: return "No radio chosen"
+            case .noAddress: return "No network TNC address set"
             case .bluetoothOff: return "Bluetooth is off or not allowed"
             case .connecting: return "Connecting…"
             case .waiting: return "Waiting for the radio (on and in range?)"
@@ -415,6 +418,7 @@ final class Engine {
         stopModem()
         guard config.radioOn else { radioState = .off; return }
         if config.radioKind == "audio" { startModem(); return }
+        if config.radioKind == "tcp" { startTcp(); return }
         guard let id = UUID(uuidString: config.radioId) else { radioState = .noRadio; return }
         bluetooth.activate()
         switch bluetooth.state {
@@ -424,7 +428,11 @@ final class Engine {
         default: radioState = .bluetoothOff; return
         }
         radioState = .connecting
-        bluetooth.onReady = { [weak self] in self?.radioReady() }
+        bluetooth.onReady = { [weak self] in
+            guard let self else { return }
+            let bt = self.bluetooth
+            self.radioReady(mode: self.config.radioProtocol, name: bt.connectedName ?? self.config.radioName) { bt.write($0) }
+        }
         bluetooth.onData = { [weak self] bytes in self?.radioLink?.receive(bytes) }
         bluetooth.onClosed = { [weak self] why in self?.radioClosed(why) }
         if !bluetooth.connect(id: id, mode: config.radioProtocol) {
@@ -440,17 +448,31 @@ final class Engine {
         }
     }
 
+    /// KISS over TCP (APRS++ 1.0.12): connects, and on a drop reconnects like a Bluetooth radio (at once after a
+    /// working connection, else waiting longer each time).
+    private func startTcp() {
+        guard TcpTnc.parse(config.tcpAddress) != nil else { radioState = .noAddress; return }
+        radioState = .connecting
+        let tnc = tcpTnc
+        let address = config.tcpAddress
+        tnc.onReady = { [weak self] in self?.radioReady(mode: .kiss, name: "KISS over TCP · \(address)") { tnc.write($0) } }
+        tnc.onData = { [weak self] bytes in self?.radioLink?.receive(bytes) }
+        tnc.onClosed = { [weak self] why in self?.radioClosed("network TNC: " + why) }
+        tnc.connect(address)
+    }
+
     private func closeRadio(keepBluetooth: Bool = false) {
         bluetooth.onClosed = nil
         if !keepBluetooth { bluetooth.disconnect() }
+        tcpTnc.onClosed = { _ in }
+        tcpTnc.close()
         radioLink?.close()
         radioLink = nil
         radioInfo = nil
     }
 
-    private func radioReady() {
-        let bt = bluetooth
-        let link = RadioLink(mode: config.radioProtocol) { bytes in bt.write(bytes) }
+    private func radioReady(mode: RadioLink.Mode, name: String, write: @escaping ([UInt8]) -> Void) {
+        let link = RadioLink(mode: mode, write: write)
         link.onFrame = { [weak self] f in self?.receive(f, via: "RF") }
         link.onInfo = { [weak self] t in self?.note("Radio: \(t)") }
         link.onEvent = { [weak self] type, data in self?.radioEvent(type, data) }
@@ -463,8 +485,8 @@ final class Engine {
         radioLink = link
         radioState = .connected
         radioWait = 5
-        note("Radio: connected to \(bluetooth.connectedName ?? config.radioName) (\(config.radioProtocol == .benshi ? "radio protocol" : "KISS"))")
-        if config.radioProtocol == .benshi { Task { await radioSession(link) } }
+        note("Radio: connected to \(name) (\(mode == .benshi ? "radio protocol" : "KISS"))")
+        if mode == .benshi { Task { await radioSession(link) } }
     }
 
     private func radioClosed(_ why: String) {

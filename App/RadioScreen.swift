@@ -7,6 +7,7 @@ struct RadioScreen: View {
     @State private var path = ""
     @State private var gpsBusy = false
     @State private var gpsMessage: String?
+    @State private var tcpAddress = ""
 
     var body: some View {
         @Bindable var engine = engine
@@ -16,13 +17,15 @@ struct RadioScreen: View {
                 Picker("Radio type", selection: $engine.config.radioKind) {
                     Text("Bluetooth radio or TNC").tag("bluetooth")
                     Text("Audio interface (Digirig)").tag("audio")
+                    Text("TNC on the network").tag("tcp")
                 }
             } footer: {
                 Text(engine.config.radioKind == "bluetooth" ? "For the UV-PRO, GA-5WB and similar radios, or a Bluetooth TNC: the radio does the packet modem work."
-                     : "Any radio with a Digirig (or another USB audio interface) plugged into the phone: the phone does the packet modem work.")
+                     : engine.config.radioKind == "audio" ? "Any radio with a Digirig (or another USB audio interface) plugged into the phone: the phone does the packet modem work."
+                     : "A TNC or modem reached over the network with KISS over TCP: Graywolf, Dire Wolf (on a Raspberry Pi, say), or another KISS server.")
             }
 
-            if engine.config.radioKind == "audio" { modemSettings } else {
+            if engine.config.radioKind == "audio" { modemSettings } else if engine.config.radioKind == "tcp" { tcpSettings } else {
             Section {
                 NavigationLink {
                     RadioPicker()
@@ -75,6 +78,20 @@ struct RadioScreen: View {
     }
 
     private func warn(_ t: String) -> some View { Text("⚠️ " + t).font(.caption).foregroundStyle(.red) }
+
+    /// KISS over TCP (APRS++ 1.0.12): the TNC's address, saved when editing ends so typing doesn't reconnect on every letter.
+    private var tcpSettings: some View {
+        Section {
+            TextField("Address and port, e.g. 192.168.1.50:8001", text: $tcpAddress)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .onSubmit { engine.config.tcpAddress = tcpAddress.trimmingCharacters(in: .whitespaces) }
+                .onAppear { tcpAddress = engine.config.tcpAddress }
+                .onDisappear { engine.config.tcpAddress = tcpAddress.trimmingCharacters(in: .whitespaces) }
+            LabeledContent("Status", value: engine.radioState.label)
+        } footer: {
+            Text("The computer running the TNC and its KISS port (Dire Wolf's usual port is 8001). Your phone must be on the same network, or reach it through a VPN. In the background the connection lasts only while \"Keep running in background\" is on.")
+        }
+    }
 
     @ViewBuilder private var modemSettings: some View {
         @Bindable var engine = engine
