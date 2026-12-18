@@ -21,6 +21,12 @@ struct Station: Identifiable, Equatable, Codable {
     var path: String
     /// An object or item someone placed, not a station.
     var isObject = false
+    /// When our own radio last heard it without a digipeater. Kept apart from [path], which an internet copy replaces.
+    var directAt: Date?
+
+    /// Heard direct, by the same half-hour rule as "RF" (Engine.mergeVia): later packets that came another way
+    /// don't hide it at once.
+    var heardDirect: Bool { !isObject && via == "RF" && directAt.map { lastHeard.timeIntervalSince($0) < 1800 } == true }
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
     var emoji: String { Symbols.emoji(table: symbolTable, symbol: symbol) }
@@ -28,13 +34,13 @@ struct Station: Identifiable, Equatable, Codable {
     var location: CLLocation { CLLocation(latitude: lat, longitude: lon) }
 
     init(id: String, lat: Double, lon: Double, symbolTable: Character, symbol: Character, comment: String, courseDeg: Int?,
-         speedKnots: Int?, lastHeard: Date, via: String, path: String, isObject: Bool = false) {
+         speedKnots: Int?, lastHeard: Date, via: String, path: String, isObject: Bool = false, directAt: Date? = nil) {
         self.id = id; self.lat = lat; self.lon = lon; self.symbolTable = symbolTable; self.symbol = symbol; self.comment = comment
         self.courseDeg = courseDeg; self.speedKnots = speedKnots; self.lastHeard = lastHeard; self.via = via; self.path = path
-        self.isObject = isObject
+        self.isObject = isObject; self.directAt = directAt
     }
 
-    private enum CodingKeys: String, CodingKey { case id, lat, lon, symbolTable, symbol, comment, courseDeg, speedKnots, lastHeard, via, path, isObject }
+    private enum CodingKeys: String, CodingKey { case id, lat, lon, symbolTable, symbol, comment, courseDeg, speedKnots, lastHeard, via, path, isObject, directAt }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -50,6 +56,9 @@ struct Station: Identifiable, Equatable, Codable {
         via = try c.decode(String.self, forKey: .via)
         path = try c.decode(String.self, forKey: .path)
         isObject = try c.decodeIfPresent(Bool.self, forKey: .isObject) ?? false
+        directAt = try c.decodeIfPresent(Date.self, forKey: .directAt)
+        // History from before directAt: only a path without a q construct came from our radio.
+        if directAt == nil, via == "RF", !path.contains("qA"), Path.route(path).direct { directAt = lastHeard }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -59,6 +68,7 @@ struct Station: Identifiable, Equatable, Codable {
         try c.encode(comment, forKey: .comment); try c.encodeIfPresent(courseDeg, forKey: .courseDeg)
         try c.encodeIfPresent(speedKnots, forKey: .speedKnots); try c.encode(lastHeard, forKey: .lastHeard)
         try c.encode(via, forKey: .via); try c.encode(path, forKey: .path); try c.encode(isObject, forKey: .isObject)
+        try c.encodeIfPresent(directAt, forKey: .directAt)
     }
 }
 
@@ -1390,6 +1400,8 @@ final class Engine {
         let pkt = Aprs.parse(frame)
         addPacket(PacketEntry(time: Date(), via: via, packet: pkt, line: frame.toTnc2()))
         let src = pkt.source.uppercased()
+        // Third-party packets ("}") are an iGate's transmission, not the station's own.
+        let direct = via == "RF" && !frame.infoText.hasPrefix("}") && Path.route(frame.path.joined(separator: ",")).direct
         if !myCall.isEmpty && src == myCall {
             // Our own packet heard back on the radio through a digipeater: it made it on the air.
             if via == "RF" && frame.path.contains(where: { $0.hasSuffix("*") }) {
@@ -1423,12 +1435,17 @@ final class Engine {
                 id: name, lat: p.lat, lon: p.lon, symbolTable: p.symbolTable, symbol: p.symbol,
                 comment: (p.emergency ? "🚨 EMERGENCY · " : "") + Aprs.tidyComment(comment, symbol: p.symbol),
                 courseDeg: p.symbol == "_" ? nil : p.courseDeg, speedKnots: p.symbol == "_" ? nil : p.speedKnots,
-                lastHeard: now, via: mergeVia(old, via, now), path: pkt.frame.path.joined(separator: ","), isObject: p.objectName != nil
+                lastHeard: now, via: mergeVia(old, via, now), path: pkt.frame.path.joined(separator: ","), isObject: p.objectName != nil,
+                directAt: direct ? now : old?.directAt
             ))
             history.addTrackPoint(name, lat: p.lat, lon: p.lon, now: now)
         case .status(let text):
             history.setStatus(src, text)
-            history.updateStation(src) { s in s.lastHeard = Date(); s.via = mergeVia(s, via, Date()) }
+            history.updateStation(src) { s in
+                let now = Date()
+                s.via = mergeVia(s, via, now); s.lastHeard = now
+                if direct { s.directAt = now }
+            }
         case .message(let m):
             guard !config.blocked.contains(src) else { break }
             let to = m.addressee.uppercased()

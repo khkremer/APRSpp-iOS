@@ -21,7 +21,7 @@ func bearing(from a: CLLocationCoordinate2D, to b: CLLocationCoordinate2D) -> Do
 func routeText(_ s: Station) -> String {
     let r = Path.route(s.path)
     if s.via != "RF" { return "Via internet" + (r.igate.map { " · iGate \($0)" } ?? "") }
-    if r.direct { return "Heard direct on your radio" }
+    if s.heardDirect { return "Heard direct on your radio" }
     return "Via " + (r.hops.isEmpty ? ["a digipeater"] : r.hops).joined(separator: " → ")
 }
 

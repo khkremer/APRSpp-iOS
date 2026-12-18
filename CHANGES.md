@@ -22,6 +22,11 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
 ## 0.1.0 (4), not yet uploaded
 
 - About links to the source code on GitHub (https://github.com/khkremer/APRSpp-iOS).
+- Map: Heard direct now shows only the stations your radio heard directly; before, it only added lines to them.
+  (Tester feedback)
+- "Heard direct" was sometimes wrong, on the map and on station pages, after the same station was also reported
+  over the internet. Fixed.
+- Show on map turns the map's filters off if they would hide the station.
 
 ## 0.1.0 (3), TestFlight internal, 2026-12-17
 
