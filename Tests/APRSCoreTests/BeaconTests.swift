@@ -192,6 +192,18 @@ struct WeatherTests {
 
     @Test func notWeather() { #expect(Weather.parse("APRS Digi Mobile, AL") == nil) }
 
+    // APRS++ 1.0.12.
+    @Test func sunlightAndSnow() throws {
+        let w = try #require(Weather.parse("220/004g005t045r000p065P000h53b10176L512s002"))
+        #expect(w.luminosity == 512); #expect(w.snow == 2); #expect(w.rain24h == 65)
+        #expect(Weather.parse("220/004g005t075l012")?.luminosity == 1012)
+    }
+
+    @Test func commentIsNotSunlight() throws {
+        let w = try #require(Weather.parse("140/002g007t057r000P000h45b10213.WeeWX / Raddy L700"))
+        #expect(w.luminosity == nil); #expect(w.snow == nil)
+    }
+
     @Test func telemetry() throws {
         let t = try #require(Telemetry.parse("T#061,2.93,0,1,0,0,11000000"))
         #expect(t.seq == "061"); #expect(near(t.values[0], 2.93, 1e-9)); #expect(t.bits == "11000000")

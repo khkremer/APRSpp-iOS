@@ -13,6 +13,10 @@ public struct WeatherReport: Equatable, Sendable {
     public var humidity: Int? = nil
     /// Barometric pressure in tenths of a millibar.
     public var pressure: Int? = nil
+    /// Sunlight in W/m² ("L" up to 999, "l" for 1000 and up), from the few stations with a solar sensor.
+    public var luminosity: Int? = nil
+    /// Snowfall in the last 24 hours, in inches (only in reports that start with the wind, where "s" isn't the wind speed).
+    public var snow: Int? = nil
 
     public var isEmpty: Bool {
         [windDir, windMph, gustMph, tempF, rain1h, rain24h, rainToday, humidity, pressure].allSatisfy { $0 == nil }
@@ -22,6 +26,7 @@ public struct WeatherReport: Equatable, Sendable {
 
 public enum Weather {
     private static let windRx = Rx(#"^([0-9. ]{3})/([0-9. ]{3})"#)
+    private static let dataRx = Rx(#"^(?:[a-zA-Z#]-?[0-9. ]{2,5})+"#)
 
     /// Parses weather data from the comment of a weather-station position (symbol '_'), which starts with
     /// "DDD/SSS" wind, or from a positionless report ("_MMDDHHMM" then "cDDDsSSS…").
@@ -34,6 +39,13 @@ public enum Weather {
             guard let m = rx.find(s) else { return nil }
             return num(m[1].take(width))
         }
+        // The data itself (letter + digits, one after another) before the comment: sunlight and snow are only read from
+        // here, since a comment like "Raddy L700" would otherwise look like 700 W/m².
+        let data = dataRx.find(s)?.value ?? ""
+        func dataField(_ letter: Character, _ width: Int) -> Int? {
+            let rx = Rx(NSRegularExpression.escapedPattern(for: String(letter)) + "([0-9]{\(width)})")
+            return rx.find(data).flatMap { num($0[1]) }
+        }
         let r = WeatherReport(
             windDir: dir ?? field("c", 3),
             windMph: spd ?? field("s", 3),
@@ -43,7 +55,9 @@ public enum Weather {
             rain24h: field("p", 3),
             rainToday: field("P", 3),
             humidity: field("h", 2).map { $0 == 0 ? 100 : $0 },
-            pressure: field("b", 5)
+            pressure: field("b", 5),
+            luminosity: dataField("L", 3) ?? dataField("l", 3).map { $0 + 1000 },
+            snow: spd != nil ? dataField("s", 3) : nil
         )
         return r.isEmpty ? nil : r
     }
