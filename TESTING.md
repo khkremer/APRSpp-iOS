@@ -203,3 +203,8 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
 - [ ] KISS over TCP on the phone: Settings → Radio → TNC on the network, Dire Wolf's address (KISSPORT 8001 on the iGate is off now); iOS asks for Local Network access; packets appear with via RF; stopping Dire Wolf shows Reconnecting and it comes back
 
+
+## Tester reports (TestFlight build 3)
+- [x] 2026-12-18: BTECH UV-PRO, VGC VR-N7500, and Kenwood TH-D74 through a homemade BB Link: messages, beacons and objects on RF only (APRS-IS not used)
+- [x] 2026-12-18: Mobilinkd TNC4: works, and handles the radio going out of range well
+- [ ] From those testers, not yet known: UV-PRO and VR-N7500 with the radio protocol or KISS; battery, channel list and radio GPS shown
