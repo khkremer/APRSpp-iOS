@@ -102,7 +102,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Station page: Show on map (switches to Map and zooms to the track), Navigate, QRZ, aprs.fi links
 - [ ] Weather station: wind/temperature/pressure charts fill in over a few hours
 - [ ] A telemetry station (with PARM/UNIT/EQNS): named, scaled values
-- [ ] Map chips: Trails (blue lines for moving stations), Heard direct (green lines to RF stations heard direct), Radio only
+- [ ] Map chips: Trails (blue lines for moving stations), Heard direct (only stations heard direct on the radio, with green lines; the others and their trails disappear), Radio only
 - [ ] Tapping a station draws its route (orange dashes): through the digipeaters to you, or to its iGate
 - [ ] Quit and relaunch: stations, tracks and the packet list are still there
 - [ ] Settings → History: keep-days stepper; Clear stations and packets / everything

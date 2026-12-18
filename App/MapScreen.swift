@@ -40,8 +40,8 @@ struct MapScreen: View {
                     }
                 }
                 if direct, let me = engine.myPosition {
-                    // Stations heard directly on the radio (no digipeater).
-                    ForEach(visible.filter { $0.via == "RF" && Path.route($0.path).direct }) { s in
+                    // Only stations heard directly on the radio (no digipeater) are visible: a line to each.
+                    ForEach(visible) { s in
                         MapPolyline(coordinates: [me.coordinate, s.coordinate]).stroke(.green.opacity(0.7), lineWidth: 2)
                     }
                 }
@@ -131,6 +131,7 @@ struct MapScreen: View {
         .onChange(of: engine.mapFocus) { _, call in
             guard let call, let s = engine.stations[call] else { return }
             engine.mapFocus = nil
+            if !passes(s) { direct = false; rfOnly = false }  // "Show on map" must show it
             let pts = (engine.tracks[call] ?? []).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } + [s.coordinate]
             let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
             let span = MKCoordinateSpan(latitudeDelta: max(0.02, (lats.max()! - lats.min()!) * 1.4), longitudeDelta: max(0.02, (lons.max()! - lons.min()!) * 1.4))
@@ -148,8 +149,10 @@ struct MapScreen: View {
 }
 
 extension MapScreen {
-    private var visible: [Station] { engine.stations.values.filter { !rfOnly || $0.via == "RF" } }
-    private func shown(_ call: String) -> Bool { !rfOnly || engine.stations[call]?.via == "RF" }
+    private var visible: [Station] { engine.stations.values.filter(passes) }
+    private func shown(_ call: String) -> Bool { engine.stations[call].map(passes) ?? !(rfOnly || direct) }
+    /// The map's filters. APRS++ only draws lines for "Heard direct"; here it also hides the rest (tester feedback).
+    private func passes(_ s: Station) -> Bool { (!rfOnly || s.via == "RF") && (!direct || s.heardDirect) }
 
     /// The way a packet came: the station, the digipeaters we know positions for, then us (RF) or its iGate.
     private func route(for s: Station) -> [CLLocationCoordinate2D]? {
