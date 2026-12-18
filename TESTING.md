@@ -181,3 +181,8 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] Start APRS++: APRS-IS connects, the radio reconnects, GPS and beacons resume
 - [x] Quit, leave the app, open it again from the Home Screen: still stopped (until iOS closed it in the meantime; then it starts normally)
 - [ ] Stations with alternate-table symbols show their own icons: LoRa iGates ("La") as 📶, not 🚑; \n as 🔺, \s as 🚢
+
+## Tester reports (TestFlight build 3)
+- [x] 2026-12-18: BTECH UV-PRO, VGC VR-N7500, and Kenwood TH-D74 through a homemade BB Link: messages, beacons and objects on RF only (APRS-IS not used)
+- [x] 2026-12-18: Mobilinkd TNC4: works, and handles the radio going out of range well
+- [ ] From those testers, not yet known: UV-PRO and VR-N7500 with the radio protocol or KISS; battery, channel list and radio GPS shown
