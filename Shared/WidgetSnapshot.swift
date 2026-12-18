@@ -11,10 +11,21 @@ struct WidgetSnapshot: Codable {
     var lastText: String?
     var lastTime: Date?
     var lastPeer: String?
-    /// Friends heard recently, nearest first: name and distance text.
-    var friendsOn: [String] = []
+    /// Friends heard recently, nearest first, each with its distance and when it was last heard (APRS++ 1.0.11).
+    var friends: [Friend] = []
     var unread = 0
     var emergency = false
+    /// The nearest weather heard, as in the app's status line: its picture, "55°F · wind W 2 · 0.6 mi", and when.
+    var wxIcon: String?
+    var wxLine: String?
+    var wxTime: Date?
+
+    struct Friend: Codable, Equatable {
+        var name: String
+        var call: String
+        var distance: String?
+        var heard: Date
+    }
     var updated = Date()
 
     /// Looked up once: without the App Group entitlement iOS logs an error on every lookup.

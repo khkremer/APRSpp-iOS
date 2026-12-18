@@ -14,15 +14,17 @@ final class WidgetPublisher {
     private(set) var error: String?
     private(set) var reloads = 0
 
-    /// Writes [s] and asks the widget to redraw, when it changed and the budget allows. Status, messages and who is
-    /// on the air go out at once (at most every 30 s); a friend's distance changing as someone drives only every
-    /// 15 minutes. While the app is on screen, reloads are free.
+    /// Writes [s] and asks the widget to redraw, when it changed and the budget allows. Status, messages, who is on the
+    /// air and the weather picture go out at once (at most every 30 s); a friend's distance or the weather figures
+    /// changing only every 15 minutes. While the app is on screen, reloads are free.
     func publish(_ snapshot: WidgetSnapshot, appActive: Bool, now: Date = Date()) {
         var s = snapshot
         s.updated = .distantPast   // not part of the comparison
         guard let d = try? JSONEncoder().encode(s), d != lastSnapshot else { return }
+        // What counts as "important": not friends' distances and times, nor the weather line (it changes with every report).
         var key = s
-        key.friendsOn = s.friendsOn.map { $0.split(separator: " ").first.map(String.init) ?? $0 }
+        key.friends = s.friends.map { WidgetSnapshot.Friend(name: $0.name, call: $0.call, distance: nil, heard: .distantPast) }
+        key.wxLine = nil; key.wxTime = nil
         let keyData = try? JSONEncoder().encode(key)
         let since = now.timeIntervalSince(lastReload)
         let important = keyData != lastKey
@@ -39,17 +41,31 @@ final class WidgetPublisher {
 }
 
 extension Engine {
-    /// What the widget shows now: link status, the last message, friends heard in the last half hour (nearest first).
+    /// What the widget shows now: link status, the nearest weather, the last message, and friends heard in the last
+    /// half hour (nearest first, each with how long ago), as APRS++ 1.0.11's widget.
     func widgetSnapshot(now: Date = Date()) -> WidgetSnapshot {
         let last = book.messages.last { !$0.outgoing && $0.state == .received && !$0.text.hasPrefix("📍") }
         let window = TimeInterval(30 * 60)
-        let on = friends.filter { $0.lastHeard.map { now.timeIntervalSince($0) < window } ?? false }.map { f -> (String, Double?) in
+        let on = friends.compactMap { f -> (WidgetSnapshot.Friend, Double?)? in
+            guard let heard = f.lastHeard, now.timeIntervalSince(heard) < window else { return nil }
             let call = f.heardAs.isEmpty ? f.call : f.heardAs
-            let d = stations[call].flatMap { s in myPosition.map { $0.distance(from: s.location) } }
-            return ((f.name.isEmpty ? call : f.name) + (stations[call].flatMap { distanceText(myPosition, $0) }.map { " " + $0 } ?? ""), d)
+            let st = stations[call]
+            let d = st.flatMap { s in myPosition.map { $0.distance(from: s.location) } }
+            let name = f.name.isEmpty ? (config.tactical[call.uppercased()] ?? call) : f.name
+            return (WidgetSnapshot.Friend(name: name, call: call, distance: st.flatMap { distanceText(myPosition, $0) }, heard: heard), d)
         }.sorted { ($0.1 ?? .infinity) < ($1.1 ?? .infinity) }.map(\.0)
-        return WidgetSnapshot(radioUp: radioUp, radioConfigured: config.radioOn, internetUp: { if case .connected = isState { return true }; return false }(),
-                              lastFrom: last.map { m in m.sender.map { "\($0) in \(Room.title(m.peer))" } ?? show(m.peer) },
-                              lastText: last?.text, lastTime: last?.time, lastPeer: last?.peer, friendsOn: on, unread: book.unread(), emergency: config.emergency)
+        var s = WidgetSnapshot(radioUp: radioUp, radioConfigured: config.radioOn, internetUp: { if case .connected = isState { return true }; return false }(),
+                               lastFrom: last.map { m in m.sender.map { "\(show($0)) in \(Room.title(m.peer))" } ?? show(m.peer) },
+                               lastText: last?.text, lastTime: last?.time, lastPeer: last?.peer, friends: on, unread: book.unread(), emergency: config.emergency)
+        if config.showWeather, let w = nearestWeather {
+            let r = w.row
+            s.wxIcon = WxIcon.of(r, lat: stations[w.call]?.lat, lon: stations[w.call]?.lon, now: now) ?? "🌦"
+            s.wxLine = [r.tempF.map { Units.temp(f: $0) },
+                        r.windMph.map { $0 == 0 ? "calm" : "wind " + (r.windDir.map { compass($0) + " " } ?? "") + Units.windNumber(mph: $0) },
+                        r.rain1h.flatMap { $0 > 0 ? "rain " + Units.rain(hundredths: $0) + "/h" : nil },
+                        w.where].compactMap { $0 }.joined(separator: " · ")
+            s.wxTime = r.time
+        }
+        return s
     }
 }
