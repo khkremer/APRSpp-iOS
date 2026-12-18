@@ -821,7 +821,7 @@ final class Engine {
     /// Places an object and sends it right away (when we can; otherwise at the next chance).
     func placeObject(_ o: MyObject) {
         var o = o
-        if !transmit(o.report(live: true)).isEmpty { o.lastSent = Date() }
+        if !transmit(o.report(live: true)).isEmpty { o.lastSent = Date(); o.sendsLeft = o.sendsLeft.map { $0 - 1 } }
         objects.append(o)
         MyObject.save(objects)
     }
@@ -850,8 +850,11 @@ final class Engine {
                 changed = true
             } else if let e = o.expires, now >= e {
                 removeObject(o.id)
-            } else if now.timeIntervalSince(o.lastSent ?? .distantPast) >= Double(o.intervalMin * 60), canSend {
-                if !transmit(o.report(live: true)).isEmpty { objects[i].lastSent = now; changed = true }
+            } else if (o.sendsLeft ?? 1) > 0, now.timeIntervalSince(o.lastSent ?? .distantPast) >= Double(o.intervalMin * 60), canSend {
+                // A set number of sends ("twice, 20 minutes apart"): stop once they've all gone out. It stays on maps until it expires.
+                if !transmit(o.report(live: true)).isEmpty {
+                    objects[i].lastSent = now; objects[i].sendsLeft = o.sendsLeft.map { $0 - 1 }; changed = true
+                }
             }
         }
         if changed { MyObject.save(objects) }

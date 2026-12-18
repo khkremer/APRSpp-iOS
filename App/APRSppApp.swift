@@ -11,6 +11,10 @@ struct APRSppApp: App {
             ContentView()
                 .environment(appDelegate.engine)
                 .onOpenURL { appDelegate.engine.open(url: $0) }
+                // Keep the screen on (APRS++ 1.0.12): iOS only honors it while the app is in front.
+                .onChange(of: appDelegate.engine.config.keepScreenOn, initial: true) { _, on in
+                    UIApplication.shared.isIdleTimerDisabled = on
+                }
                 .onChange(of: scenePhase) { _, phase in
                     appDelegate.engine.appActive = phase == .active
                     MemoryLog.write("scene \(phase == .active ? "active" : phase == .background ? "background" : "inactive")  mem \(MemoryLog.footprintMB()) MB")

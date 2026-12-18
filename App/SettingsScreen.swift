@@ -179,6 +179,14 @@ struct SettingsScreen: View {
                     Text("For distances, speeds, temperature and rain everywhere in the app. Automatic follows your phone's region (now: \(Units.fromRegion() ? "kilometres" : "miles")).")
                 }
                 Section {
+                    Picker("Map colors", selection: $engine.config.mapColors) {
+                        Text("Match the app").tag("app"); Text("Always light").tag("light"); Text("Always dark").tag("dark")
+                    }
+                    Toggle("Keep the screen on", isOn: $engine.config.keepScreenOn)
+                } header: { Text("Map and screen") } footer: {
+                    Text("The map can stay light while the app is dark (easier to read in sunlight), or dark while the app is light (easier on the eyes at night). Keep the screen on is for a car mount: it applies only while APRS++ is open in front.")
+                }
+                Section {
                     Toggle("Nearest weather in the status bar", isOn: $engine.config.showWeather)
                     Stepper("Keep history for \(engine.config.keepDays) day\(engine.config.keepDays == 1 ? "" : "s")", value: $engine.config.keepDays, in: 1...30)
                     Button("Clear stations and packets", role: .destructive) { clearAsk = true }

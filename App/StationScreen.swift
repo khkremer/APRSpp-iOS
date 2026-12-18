@@ -243,8 +243,9 @@ struct StationsScreen: View {
     @Environment(Engine.self) private var engine
     var message: (String) -> Void
     @State private var query = ""
-    @State private var sort = "newest"
-    @State private var only = "all"
+    // The sort and filter stay as left, across screens and restarts (APRS++ 1.0.12).
+    @AppStorage("stations.sort") private var sort = "newest"
+    @AppStorage("stations.only") private var only = "all"
     @State private var selected: String?
 
     var body: some View {

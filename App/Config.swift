@@ -56,6 +56,10 @@ struct Config: Codable, Equatable {
     var maxTries = 6
     /// The nearest weather report in the status bar.
     var showWeather = true
+    /// The map's look, apart from the app's: "app" (match it), "light" or "dark" (APRS++ 1.0.11).
+    var mapColors = "app"
+    /// Keep the screen on while APRS++ is open in front (APRS++ 1.0.12).
+    var keepScreenOn = false
 
     /// Days to keep stations, weather, telemetry and the packet log (tracks: a day at most).
     var keepDays = 7
@@ -136,6 +140,8 @@ struct Config: Codable, Equatable {
         retryStepS = v(.retryStepS, d.retryStepS)
         maxTries = v(.maxTries, d.maxTries)
         showWeather = v(.showWeather, d.showWeather)
+        mapColors = v(.mapColors, d.mapColors)
+        keepScreenOn = v(.keepScreenOn, d.keepScreenOn)
         positionSource = v(.positionSource, d.positionSource)
         fixedLat = v(.fixedLat, d.fixedLat)
         fixedLon = v(.fixedLon, d.fixedLon)
@@ -174,7 +180,7 @@ struct Config: Codable, Equatable {
         case callsign, aprsIs, server, rangeKm, transmit, symbol, comment, beaconFormat, micEStatus, beaconMode, beaconMinutes
         case smartPreset, sbFastSpeed, sbFastRate, sbSlowSpeed, sbSlowRate, sbBase, units, answerQueries
         case longMessages, rfGroups, groups, muted, blocked, positionSource, fixedLat, fixedLon, radioGpsSystems, digipeater
-        case retryStepS, maxTries, showWeather, keepDays, emergency, retryWhenHeard, friendAlerts, friendGapMin
+        case retryStepS, maxTries, showWeather, mapColors, keepScreenOn, keepDays, emergency, retryWhenHeard, friendAlerts, friendGapMin
         case proximity = "proximityM"
         case tactical, qrxAutoPull, mailAuto, templates, keepRunning, radioKind, ptt, modemTxDelayMs, modemTxLevel
         case radioOn, radioId, radioName, radioProtocol, radioDataChannel, path, routing
