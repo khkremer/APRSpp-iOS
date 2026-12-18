@@ -188,3 +188,18 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Settings → Clear history empties the map and lists; with messages, the conversations too
 - [ ] Widget: still follows radio/internet status and new messages in the background; Diagnostics shows "Widget: … N updates"
 - [ ] Diagnostics "== Memory ==" lines still list stations, track points and packets
+
+## APRS++ 1.0.11-1.0.12 changes (branch port-1.0.12)
+- [ ] Weather stations on the map and in the station list show a weather picture (🌧️ 🌨️ 💨 🌙 ☀️ …) when their report is under 2 h old; older ones the plain weather symbol
+- [ ] At night, a calm dry weather station shows 🌙; by day 🌤️ (or ☀️/⛅/☁️ for stations that report sunlight)
+- [ ] Status line: the weather picture and "rain … /h" when it rains
+- [ ] Station page → Weather: touching or sliding on a chart shows "Report at …" on top and a marker in every chart; Clear goes back; the rain chart shows when it rains
+- [ ] Settings → Map and screen → Map colors: Always light / Always dark / Match the app change only the map
+- [ ] Keep the screen on: the phone doesn't lock while APRS++ is in front; it does in another app
+- [ ] Stations tab: Nearest and Weather stay selected after leaving the tab and after restarting the app
+- [ ] Place an object: "Once" sends it once (Objects list says "Done sending"); "2 times" every 2 min sends two; "Until it's removed" keeps sending
+- [ ] Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
+- [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours)
+- [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
+- [ ] KISS over TCP on the phone: Settings → Radio → TNC on the network, Dire Wolf's address (KISSPORT 8001 on the iGate is off now); iOS asks for Local Network access; packets appear with via RF; stopping Dire Wolf shows Reconnecting and it comes back
+

@@ -15,12 +15,12 @@ Michael keeps `core/` shared between Android, Ubuntu and iOS: send fixes to the 
 
 ## Layout
 
-- `Sources/APRSCore/`: the APRS protocol layer, ported from APRS++ `core/` (Kotlin → Swift; unchanged from 1.0.6 to 1.0.10):
+- `Sources/APRSCore/`: the APRS protocol layer, ported from APRS++ `core/` (Kotlin → Swift; 1.0.12 changed only the weather parser):
   AX.25, KISS, APRS parsing and building, Mic-E, messaging, SmartBeaconing, digipeating, weather and
   telemetry, service bots (Winlink, QRX, OTA, APSPOT, APRS2SOTA), the 1200-baud AFSK modem, and the
   BTECH/Benshi radio protocol (UV-PRO and relatives). No UIKit; it builds and tests on the Mac.
 - `Tests/APRSCoreTests/`: the upstream unit tests, ported one for one, plus the upstream UV-PRO audio recording.
-- The app follows APRS++ 1.0.10. The upstream releases are kept next to this repo in a local git repo,
+- The app follows APRS++ 1.0.12 (1.0.11 was never published as source; 1.0.12 includes it). The upstream releases are kept next to this repo in a local git repo,
   `../upstream/aprsplus` (one commit and tag per source tarball, from 1.0.6, the first version ported; not
   published). `docs/upstream-map.md` says where each upstream file ended up here.
 
@@ -28,8 +28,8 @@ Michael keeps `core/` shared between Android, Ubuntu and iOS: send fixes to the 
 
 When a new APRS++ release comes out, download its source tarball from aprs.linology.tech/source.html, then:
 
-    tools/upstream.sh import aprsplus-1.0.11-source.tar.gz   # commit + tag v1.0.11, then list what to check
-    tools/upstream.sh diff v1.0.10 v1.0.11 core/              # the upstream diff (any upstream path)
+    tools/upstream.sh import aprsplus-1.0.13-source.tar.gz   # commit + tag v1.0.13, then list what to check
+    tools/upstream.sh diff v1.0.12 v1.0.13 core/              # the upstream diff (any upstream path)
     tools/upstream.sh check                                   # the map covers every upstream file
 
 `changes` lists each changed upstream file with the files here that took it over. Port `core/` changes first and

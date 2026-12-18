@@ -56,6 +56,7 @@
             <li>A <strong>Bluetooth LE radio</strong> with the BTECH/Benshi protocol: BTECH UV-PRO, UV-50PRO and GMRS-PRO, Radioddity GA-5WB, Vero VR-N76, VR-N7500 and VR-N7600</li>
             <li>A <strong>Bluetooth LE KISS TNC</strong></li>
             <li>Any radio connected through a <strong>Digirig</strong> or another USB audio interface, keyed by VOX</li>
+            <li>A <strong>TNC on your network</strong> (KISS over TCP), such as Dire Wolf or Graywolf on a Raspberry Pi</li>
         </ul>
     </li>
     <li>To send anything (messages, beacons, objects) on the radio <em>or</em> through the internet: an <strong>amateur radio licence</strong> and its callsign</li>
@@ -108,7 +109,7 @@
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="radio">Connecting your radio</h2>
 
-<p>Open <strong>Settings → Radio</strong> and turn on <strong>Use a radio</strong>. Under <strong>Radio type</strong>, choose <em>Bluetooth</em> for a Bluetooth radio or TNC, or <em>Audio interface</em> for a Digirig.</p>
+<p>Open <strong>Settings → Radio</strong> and turn on <strong>Use a radio</strong>. Under <strong>Radio type</strong>, choose <em>Bluetooth</em> for a Bluetooth radio or TNC, <em>Audio interface</em> for a Digirig, or <em>TNC on the network</em> for a TNC reached over Wi-Fi.</p>
 
 <img class="screenshot"
 	src="images/iphone-radio.png"
@@ -132,6 +133,9 @@
 
 <h3>Bluetooth KISS TNCs</h3>
 <p>Choose the TNC under <strong>Choose radio</strong> and set <strong>Connection</strong> to <em>KISS</em>. TNCs are recognised by the KISS Bluetooth service.</p>
+
+<h3>TNCs on the network (KISS over TCP)</h3>
+<p>Choose <em>TNC on the network</em> and type the TNC's address and KISS port, for example <code>192.168.1.50:8001</code> (8001 is Dire Wolf's usual KISS port; turn it on with <code>KISSPORT 8001</code> in <code>direwolf.conf</code>). The phone must be on the same network, or reach it through a VPN. The first time, iOS asks whether APRS++ may find devices on your local network: allow it. With the app in the background, the connection stays up only while <strong>Keep running in background</strong> is on.</p>
 
 <h3>Digirig and other USB audio interfaces</h3>
 <ol>
@@ -209,7 +213,7 @@
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="map">The map</h2>
 
-<p>The map shows each station with its APRS symbol. Tap a station for its page.</p>
+<p>The map shows each station with its APRS symbol. Weather stations show what the weather is doing there (🌧️ rain, 🌨️ snow, ⛈️ storm, 💨 wind, 🌫️ fog, ❄️ freezing, 🥵 hot, 🌙 night, ☀️ sun) when their last report is less than two hours old. Tap a station for its page.</p>
 
 <img class="screenshot"
 	src="images/iphone-map.jpg"
@@ -226,7 +230,7 @@
 <p><strong>Touch and hold the map</strong> for:</p>
 <ul>
     <li><strong>Set my location here</strong>: beacons use this spot instead of GPS, which suits a fixed station indoors. Settings → Position switches back to GPS.</li>
-    <li><strong>Place an object here…</strong>: an object (SHELTER3, ROADBLOCK) shows on everyone's map. Choose a symbol, how often it is sent, and when it goes away: after a few hours, at a set date and time, or only when you remove it. Removing it (swipe it in the Objects list) sends it as removed, so it disappears from other maps too.</li>
+    <li><strong>Place an object here…</strong>: an object (SHELTER3, ROADBLOCK) shows on everyone's map. Choose a symbol, how many times it is sent (once, a few times, or until you remove it) and how often, and when it goes away: after a few hours, at a set date and time, or only when you remove it. Removing it (swipe it in the Objects list) sends it as removed, so it disappears from other maps too.</li>
 </ul>
 <p><strong>Beacon</strong> sends your position right away. The message that follows shows when your last beacon went out and which digipeaters repeated it.</p>
 
@@ -238,12 +242,12 @@
 	alt="Screenshot: the Stations tab, with the search field, Newest/Nearest and All/Radio/Weather choices, and stations with their symbol, comment, distance and direction."
 	/>
 
-<p>The <strong>Stations</strong> tab lists every station heard: search, sort by newest or nearest, or show only radio or weather stations. A station's page has:</p>
+<p>The <strong>Stations</strong> tab lists every station heard: search, sort by newest or nearest, or show only radio or weather stations. The sort and filter stay as you left them. A station's page has:</p>
 <ul>
     <li>When and how it was heard: directly on your radio, via which digipeaters, or over the internet</li>
     <li><strong>Send a message</strong>, <strong>Show on map</strong>, <strong>Navigate (Apple Maps)</strong>, <strong>Ask for its position now</strong>, <strong>Look up on QRZ</strong>, <strong>Open on aprs.fi</strong></li>
     <li>The <strong>Friend</strong> switch and a tactical name</li>
-    <li>Its track for the last 24 hours, weather and telemetry charts, and its packets</li>
+    <li>Its track for the last 24 hours, weather and telemetry charts, and its packets. Touch or slide along a weather chart to see the report from that time in every chart.</li>
 </ul>
 <img class="screenshot"
 	src="images/iphone-station.png"
@@ -288,15 +292,19 @@
 
 <p><strong>Settings → Units</strong>: <em>Miles, °F</em> or <em>Kilometres, °C</em>, for distances, speeds, temperature and rain everywhere in the app. <em>Automatic</em> (the default) follows your phone's region. APRS itself always carries knots, °F and inches; this only changes how they are shown.</p>
 
+<h3>Map and screen</h3>
+
+<p><strong>Settings → Map and screen</strong>: <strong>Map colors</strong> can keep the map light while the phone is in dark mode (easier to read in sunlight), or dark while it's light (easier on the eyes at night). <strong>Keep the screen on</strong> is for a car mount: the screen stays on while APRS++ is open in front, and sleeps as usual when you switch apps or lock the phone.</p>
+
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="widget">The Home Screen widget</h2>
 
-<p>Touch and hold the home screen, tap <strong>Edit → Add Widget</strong>, and choose <strong>APRS++</strong>. The small widget shows whether the radio and the internet are connected, the last message and the unread count; the medium one adds the friends on the air. Tap the message to open its conversation. <em>Emergency…</em> only opens the app's confirmation; the widget never starts an emergency by itself.</p>
+<p>Touch and hold the home screen, tap <strong>Edit → Add Widget</strong>, and choose <strong>APRS++</strong>. Every size shows whether the radio and the internet are connected, the nearest weather, the last message and the unread count. The medium widget adds two friends on the air and the large one up to eight, each with their distance and when they were last heard. Tap the message or a friend to open the conversation. While the emergency beacon is on, a red line says so; the emergency button itself is in the app.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="emergency">Emergency beacon</h2>
 
-<p><strong>Settings → Emergency</strong> (or the widget) asks you to confirm, then beacons every minute with the Mic-E EMERGENCY status, which alerts every station and APRS program nearby. <strong>Only for a real emergency.</strong> Turn the switch off to stop.</p>
+<p><strong>Settings → Emergency</strong> asks you to confirm, then beacons every minute with the Mic-E EMERGENCY status, which alerts every station and APRS program nearby. <strong>Only for a real emergency.</strong> Turn the switch off to stop.</p>
 
 <!-- ═══════════════════════════════════════════════ -->
 <h2 id="trouble">When something isn't working</h2>
@@ -322,6 +330,7 @@
     <tr><td>Update check</td><td>Updates come through TestFlight or the App Store</td></tr>
     <tr><td>Setup screen</td><td>Settings tab</td></tr>
     <tr><td>Quit closes the app</td><td>Quit stops everything and shows a Start button (iOS apps can't close themselves)</td></tr>
+    <tr><td>Backup and restore to a file</td><td>Not in the app: an iPhone backup (iCloud or a computer) or Quick Start brings APRS++'s settings, friends and messages to a new phone. Type the Winlink password again.</td></tr>
 </table>
 
 <!-- ═══════════════════════════════════════════════ -->
