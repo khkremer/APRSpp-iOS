@@ -194,8 +194,9 @@ struct LinkStatusBar: View {
             }
             if engine.config.showWeather, let w = engine.nearestWeather {
                 HStack(spacing: 6) {
-                    Text("🌤").font(.caption2)
-                    Text([w.row.tempF.map { Units.temp(f: $0) }, w.row.windMph.map { $0 == 0 ? "calm" : "wind " + (w.row.windDir.map { compass($0) + " " } ?? "") + Units.windNumber(mph: $0) }]
+                    Text(WxIcon.of(w.row, lat: engine.stations[w.call]?.lat, lon: engine.stations[w.call]?.lon) ?? "🌤").font(.caption2)
+                    Text([w.row.tempF.map { Units.temp(f: $0) }, w.row.windMph.map { $0 == 0 ? "calm" : "wind " + (w.row.windDir.map { compass($0) + " " } ?? "") + Units.windNumber(mph: $0) },
+                          w.row.rain1h.flatMap { $0 > 0 ? "rain " + Units.rain(hundredths: $0) + "/h" : nil }]
                             .compactMap { $0 }.joined(separator: " · ")).lineLimit(1)
                     Spacer()
                     Text([w.where, w.row.time.formatted(.relative(presentation: .numeric))].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)

@@ -51,7 +51,7 @@ struct MapScreen: View {
                 ForEach(visible) { s in
                     Annotation(engine.show(s.id), coordinate: s.coordinate, anchor: .center) {
                         Button { selected = s } label: {
-                            Text(s.emoji).font(.title2)
+                            Text(engine.emoji(for: s)).font(.title2)
                                 .shadow(color: .white, radius: 2)
                         }
                         .buttonStyle(.plain)

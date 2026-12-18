@@ -19,26 +19,37 @@ struct WeatherRow: Codable, Equatable, Identifiable {
     var pressure: Int?
     var rain1h: Int?
     var rainToday: Int?
+    /// Rain in the last 24 hours (hundredths of an inch), sunlight (W/m²) and snowfall (inches, 24 h): APRS++ 1.0.12.
+    /// Optional, so history saved by older versions still loads.
+    var rain24h: Int?
+    var luminosity: Int?
+    var snow: Int?
     var id: Date { time }
 
     init(time: Date, _ w: WeatherReport) {
         self.time = time
         tempF = w.tempF; windMph = w.windMph; gustMph = w.gustMph; windDir = w.windDir
         humidity = w.humidity; pressure = w.pressure; rain1h = w.rain1h; rainToday = w.rainToday
+        rain24h = w.rain24h; luminosity = w.luminosity; snow = w.snow
     }
 
     func same(as o: WeatherRow) -> Bool {
         tempF == o.tempF && windMph == o.windMph && humidity == o.humidity && pressure == o.pressure && gustMph == o.gustMph
+            && rain1h == o.rain1h
     }
 
-    /// "72°F · wind SW 8 mph, gusts 15 · 45% · 1013.2 mb · rain 0.12 in today", in the user's units.
+    /// "72°F · wind SW 8 mph, gusts 15 · 45% · 1013.2 mb · rain 0.05 in last hour · 0.12 in in 24 h · sun 640 W/m²",
+    /// in the user's units.
     var line: String {
         var p: [String] = []
         if let t = tempF { p.append(Units.temp(f: t)) }
         if let w = windMph { p.append("wind " + (windDir.map { compass($0) + " " } ?? "") + Units.speed(mph: Double(w)) + (gustMph.map { ", gusts " + Units.windNumber(mph: $0) } ?? "")) }
         if let h = humidity { p.append("\(h)%") }
         if let pr = pressure { p.append(String(format: "%.1f mb", Double(pr) / 10)) }
-        if let r = rainToday { p.append("rain " + Units.rain(hundredths: r) + " today") }
+        if let r = rain1h, r > 0 { p.append("rain " + Units.rain(hundredths: r) + " last hour") }
+        if let r = rain24h ?? rainToday { p.append(Units.rain(hundredths: r) + (rain24h != nil ? " in 24 h" : " today")) }
+        if let s = snow, s > 0 { p.append("snow \(s) in") }
+        if let l = luminosity { p.append("sun \(l) W/m²") }
         return p.joined(separator: " · ")
     }
 }
