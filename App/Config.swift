@@ -59,6 +59,8 @@ struct Config: Codable, Equatable {
 
     /// Days to keep stations, weather, telemetry and the packet log (tracks: a day at most).
     var keepDays = 7
+    /// Map and station list show stations heard in the last this many minutes (0: everything kept).
+    var showMinutes = 0
 
     /// Emergency: Mic-E emergency beacons every minute.
     var emergency = false
@@ -133,6 +135,7 @@ struct Config: Codable, Equatable {
         qrxAutoPull = v(.qrxAutoPull, d.qrxAutoPull)
         emergency = v(.emergency, d.emergency)
         keepDays = v(.keepDays, d.keepDays)
+        showMinutes = v(.showMinutes, d.showMinutes)
         retryStepS = v(.retryStepS, d.retryStepS)
         maxTries = v(.maxTries, d.maxTries)
         showWeather = v(.showWeather, d.showWeather)
@@ -174,7 +177,7 @@ struct Config: Codable, Equatable {
         case callsign, aprsIs, server, rangeKm, transmit, symbol, comment, beaconFormat, micEStatus, beaconMode, beaconMinutes
         case smartPreset, sbFastSpeed, sbFastRate, sbSlowSpeed, sbSlowRate, sbBase, units, answerQueries
         case longMessages, rfGroups, groups, muted, blocked, positionSource, fixedLat, fixedLon, radioGpsSystems, digipeater
-        case retryStepS, maxTries, showWeather, keepDays, emergency, retryWhenHeard, friendAlerts, friendGapMin
+        case retryStepS, maxTries, showWeather, keepDays, showMinutes, emergency, retryWhenHeard, friendAlerts, friendGapMin
         case proximity = "proximityM"
         case tactical, qrxAutoPull, mailAuto, templates, keepRunning, radioKind, ptt, modemTxDelayMs, modemTxLevel
         case radioOn, radioId, radioName, radioProtocol, radioDataChannel, path, routing
