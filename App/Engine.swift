@@ -1490,8 +1490,9 @@ final class Engine {
             // A track point when the station has moved (about 20 m) or every 10 minutes. iOS port: at most one
             // every 15 s and the newest 2,000 per station. A tracker beaconing every second (KC4QLP-9, 2026-12-15)
             // otherwise leaves thousands of points, and the map redraws them all on every packet.
+            // 0,0 is a tracker without a GPS fix, not a place it has been.
             let last = tracks[name]?.last
-            if last.map({ now.timeIntervalSince($0.time) >= Self.trackMinGap
+            if !(p.lat == 0 && p.lon == 0), last.map({ now.timeIntervalSince($0.time) >= Self.trackMinGap
                           && (CLLocation(latitude: $0.lat, longitude: $0.lon).distance(from: CLLocation(latitude: p.lat, longitude: p.lon)) > 20
                               || now.timeIntervalSince($0.time) > 600) }) ?? true {
                 tracks[name, default: []].append(TrackPoint(lat: p.lat, lon: p.lon, time: now))

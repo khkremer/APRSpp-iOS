@@ -13,6 +13,8 @@ given out can be found. Upstream changes are in APRS++'s release notes on https:
 - "Heard direct" was sometimes wrong, on the map and on station pages, after the same station was also reported
   over the internet. Fixed.
 - Show on map shows the station even when the map's filters would hide it.
+- Show on map could open in the middle of the ocean, zoomed out to the whole world, when a tracker had sent 0,0
+  (no GPS fix) or another wrong position within the last day. It now centers on the station, and 0,0 isn't added to tracks.
 
 ## 0.1.0 (3), TestFlight internal, 2026-12-17
 
