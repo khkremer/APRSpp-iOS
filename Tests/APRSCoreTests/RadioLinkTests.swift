@@ -14,7 +14,8 @@ final class FakeRadio {
     var sendStatus: UInt8 = 0
 
     init(mode: RadioLink.Mode) {
-        link = RadioLink(mode: mode) { [unowned self] bytes in
+        link = RadioLink(mode: mode) { [weak self] bytes in
+            guard let self else { return }   // the link's last pieces can come after the test has ended
             self.written.append(bytes)
             guard mode == .benshi, self.answer, let m = Benshi.parseBare(bytes) else { return }
             let reply: [UInt8]
