@@ -137,10 +137,13 @@ struct MapScreen: View {
             guard let call, let s = engine.stations[call] else { return }
             engine.mapFocus = nil
             focused = call
-            let pts = (engine.tracks[call] ?? []).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } + [s.coordinate]
-            let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
-            let span = MKCoordinateSpan(latitudeDelta: max(0.02, (lats.max()! - lats.min()!) * 1.4), longitudeDelta: max(0.02, (lons.max()! - lons.min()!) * 1.4))
-            camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2, longitude: (lons.max()! + lons.min()!) / 2), span: span))
+            // Centered on the station, as in APRS++, and wide enough for its track, up to about 2 degrees: one bad
+            // point (0,0 from a tracker without a fix) must not zoom out to the whole world.
+            let pts = engine.tracks[call] ?? []
+            let dLat = pts.map { abs($0.lat - s.lat) }.filter { $0 < 1 }.max() ?? 0
+            let dLon = pts.map { abs($0.lon - s.lon) }.filter { $0 < 1 }.max() ?? 0
+            camera = .region(MKCoordinateRegion(center: s.coordinate, span: MKCoordinateSpan(latitudeDelta: max(0.02, dLat * 2.4),
+                                                                                         longitudeDelta: max(0.02, dLon * 2.4))))
         }
         .alert(beaconMessage ?? "", isPresented: Binding(get: { beaconMessage != nil }, set: { if !$0 { beaconMessage = nil } })) {
             Button("OK", role: .cancel) {}

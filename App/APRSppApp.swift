@@ -116,6 +116,9 @@ struct ContentView: View {
             debugSheet = nil
             switch s {
             case "map": tab = .map
+            case let m where m.hasPrefix("focus/"):
+                let call = String(m.dropFirst(6))
+                Task { try? await Task.sleep(for: .seconds(3)); engine.mapFocus = call }
             case let m where m.hasPrefix("map/"): tab = .map; engine.showMapKm = Double(m.dropFirst(4))
             case "messages": tab = .messages; messagePath = []
             case "stations": tab = .stations

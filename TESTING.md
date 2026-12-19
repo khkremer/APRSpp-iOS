@@ -211,4 +211,5 @@ Run `xcodegen generate` before building whenever files were added.
 ## Tester reports (TestFlight build 3)
 - [x] 2026-12-18: BTECH UV-PRO, VGC VR-N7500, and Kenwood TH-D74 through a homemade BB Link: messages, beacons and objects on RF only (APRS-IS not used)
 - [x] 2026-12-18: Mobilinkd TNC4: works, and handles the radio going out of range well
+- [ ] 2026-12-19: Show on map for a mobile station opened the middle of the world map (other stations were fine). The map was centered on the middle of the track, so one wrong point moved it; now centered on the station. To confirm by the tester in build 4
 - [ ] From those testers, not yet known: UV-PRO and VR-N7500 with the radio protocol or KISS; battery, channel list and radio GPS shown

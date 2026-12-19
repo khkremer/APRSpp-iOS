@@ -201,6 +201,7 @@ final class HistoryStore {
     /// and the newest 2,000 per station. A tracker beaconing every second (KC4QLP-9, 2026-12-15) otherwise leaves
     /// thousands of points, and the map redraws them all on every packet.
     func addTrackPoint(_ name: String, lat: Double, lon: Double, now: Date) {
+        guard !(lat == 0 && lon == 0) else { return }   // a tracker without a GPS fix, not a place it has been
         let last = tracks[name]?.last
         guard last.map({ now.timeIntervalSince($0.time) >= Self.trackMinGap
                          && (CLLocation(latitude: $0.lat, longitude: $0.lon).distance(from: CLLocation(latitude: lat, longitude: lon)) > 20
