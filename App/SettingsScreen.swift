@@ -10,6 +10,16 @@ struct SettingsScreen: View {
     @State private var confirmEmergency = false
     @State private var clearAsk = false
     @FocusState private var focus: Field?
+
+    private static func showLabel(_ min: Int) -> String {
+        switch min {
+        case ...0: "Everything kept"
+        case ..<60: "\(min) minutes"
+        case 60: "1 hour"
+        case ...1440: "\(min / 60) hours"
+        default: "\(min / 1440) days"
+        }
+    }
     private enum Field { case callsign, server }
 
     var body: some View {
@@ -188,10 +198,13 @@ struct SettingsScreen: View {
                 }
                 Section {
                     Toggle("Nearest weather in the status bar", isOn: $engine.config.showWeather)
+                    Picker("Show stations heard in the last", selection: $engine.config.showMinutes) {
+                        ForEach([15, 30, 60, 120, 240, 480, 720, 1440, 4320, 0], id: \.self) { Text(Self.showLabel($0)).tag($0) }
+                    }
                     Stepper("Keep history for \(engine.config.keepDays) day\(engine.config.keepDays == 1 ? "" : "s")", value: $engine.config.keepDays, in: 1...30)
                     Button("Clear stations and packets", role: .destructive) { clearAsk = true }
                 } header: { Text("History") } footer: {
-                    Text("Stations, weather, telemetry and the packet log are kept this long; tracks for a day at most.")
+                    Text("Stations not heard for longer drop off the map and the list, but aren't deleted. Friends always show.\n\nHistory: stations, weather, telemetry and the packet log are kept for the days chosen; tracks for a day at most.")
                 }
                 .confirmationDialog("Clear history?", isPresented: $clearAsk, titleVisibility: .visible) {
                     Button("Clear stations and packets", role: .destructive) { engine.clearHistory(messages: false) }

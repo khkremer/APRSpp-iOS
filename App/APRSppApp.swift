@@ -188,7 +188,7 @@ struct LinkStatusBar: View {
                 Circle().fill(color).frame(width: 8, height: 8)
                 Text("APRS-IS: " + engine.isState.label).lineLimit(1)
                 Spacer()
-                Text("\(engine.stations.count) stations").monospacedDigit()
+                Text("\(engine.recentStations.count) stations").monospacedDigit()
                 // Quit (APRS++ 1.0.10): always asks first.
                 Button { engine.askQuit = true } label: {
                     Image(systemName: "power").font(.caption.bold()).padding(.leading, 4)

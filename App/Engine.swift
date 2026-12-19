@@ -267,6 +267,7 @@ final class Engine {
                 n += 1
                 self.pump()
                 if n % 60 == 0 { self.saveHistory() }
+                if n % 60 == 0, self.appActive { self.screenMinute += 1 }
                 if n % 5 == 0 { self.updateWidget(); self.memoryCheck(minute: n % 60 == 0) }
                 if n % 15 == 0 { self.checkTimedBeacon(); self.objectTick() }
                 // The server sends a comment line every 20 s or so; silence for much longer means the link is
@@ -1088,6 +1089,17 @@ final class Engine {
     /// A received TACTICAL list waiting for "use these names?".
     var tacticalOffer: (from: String, names: [String: String])?
     private var tacticalSeen: [String: Date] = [:]
+
+    /// Counts minutes in the foreground, so the map and the list drop old stations even when nothing is heard.
+    private(set) var screenMinute = 0
+
+    /// Heard within the "Show stations heard in the last" setting; friends always are (APRS++'s isRecent).
+    func isRecent(_ s: Station) -> Bool {
+        _ = screenMinute
+        return config.showMinutes <= 0 || Date().timeIntervalSince(s.lastHeard) <= Double(config.showMinutes) * 60 || friendFor(s.id) != nil
+    }
+
+    var recentStations: [Station] { stations.values.filter(isRecent) }
 
     func friendFor(_ call: String) -> Friend? { friends.first { $0.matches(call) } }
 

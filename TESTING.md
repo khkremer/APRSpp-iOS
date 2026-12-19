@@ -102,7 +102,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Station page: Show on map (switches to Map and zooms to the track), Navigate, QRZ, aprs.fi links
 - [ ] Weather station: wind/temperature/pressure charts fill in over a few hours
 - [ ] A telemetry station (with PARM/UNIT/EQNS): named, scaled values
-- [ ] Map chips: Trails (blue lines for moving stations), Heard direct (only stations heard direct on the radio, with green lines; the others and their trails disappear), Radio only
+- [ ] Map chips: Trails (blue lines for moving stations), Heard direct (on by default: green lines to RF stations heard direct in the last half hour; nothing is hidden), Radio only
 - [ ] Tapping a station draws its route (orange dashes): through the digipeaters to you, or to its iGate
 - [ ] Quit and relaunch: stations, tracks and the packet list are still there
 - [ ] Settings → History: keep-days stepper; Clear stations and packets / everything
@@ -203,6 +203,10 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
 - [ ] KISS over TCP on the phone: Settings → Radio → TNC on the network, Dire Wolf's address (KISSPORT 8001 on the iGate is off now); iOS asks for Local Network access; packets appear with via RF; stopping Dire Wolf shows Reconnecting and it comes back
 
+## Show stations heard in the last (APRS++ setting)
+- [ ] Settings → History → "Show stations heard in the last" 15 minutes: older stations and their trails leave the map, the Stations list and the counts; friends stay; "Everything kept" brings them back
+- [ ] With it set, a station leaves by itself when its time is up, also when nothing new is heard
+- [ ] Show on map from a friend or message shows the station even with Radio only on
 
 ## Tester reports (TestFlight build 3)
 - [x] 2026-12-18: BTECH UV-PRO, VGC VR-N7500, and Kenwood TH-D74 through a homemade BB Link: messages, beacons and objects on RF only (APRS-IS not used)

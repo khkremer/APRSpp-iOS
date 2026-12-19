@@ -14,7 +14,9 @@ struct MapScreen: View {
     @State private var objectAt: CLLocationCoordinate2D?
     @State private var objectList = false
     @AppStorage("mapTrails") private var trails = true
-    @AppStorage("mapDirect") private var direct = false
+    @AppStorage("mapDirect") private var direct = true
+    /// The station opened with "Show on map": shown whatever the filters say.
+    @State private var focused: String?
     @AppStorage("mapRfOnly") private var rfOnly = false
 
     var body: some View {
@@ -41,8 +43,8 @@ struct MapScreen: View {
                     }
                 }
                 if direct, let me = engine.myPosition {
-                    // Only stations heard directly on the radio (no digipeater) are visible: a line to each.
-                    ForEach(visible) { s in
+                    // A line to each station heard directly on the radio (no digipeater) in the last half hour.
+                    ForEach(visible.filter { $0.heardDirect && Date().timeIntervalSince($0.lastHeard) < 1800 }) { s in
                         MapPolyline(coordinates: [me.coordinate, s.coordinate]).stroke(.green.opacity(0.7), lineWidth: 2)
                     }
                 }
@@ -134,7 +136,7 @@ struct MapScreen: View {
         .onChange(of: engine.mapFocus) { _, call in
             guard let call, let s = engine.stations[call] else { return }
             engine.mapFocus = nil
-            if !passes(s) { direct = false; rfOnly = false }  // "Show on map" must show it
+            focused = call
             let pts = (engine.tracks[call] ?? []).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) } + [s.coordinate]
             let lats = pts.map(\.latitude), lons = pts.map(\.longitude)
             let span = MKCoordinateSpan(latitudeDelta: max(0.02, (lats.max()! - lats.min()!) * 1.4), longitudeDelta: max(0.02, (lons.max()! - lons.min()!) * 1.4))
@@ -153,9 +155,11 @@ struct MapScreen: View {
 
 extension MapScreen {
     private var visible: [Station] { engine.stations.values.filter(passes) }
-    private func shown(_ call: String) -> Bool { engine.stations[call].map(passes) ?? !(rfOnly || direct) }
-    /// The map's filters. APRS++ only draws lines for "Heard direct"; here it also hides the rest (tester feedback).
-    private func passes(_ s: Station) -> Bool { (!rfOnly || s.via == "RF") && (!direct || s.heardDirect) }
+    private func shown(_ call: String) -> Bool { engine.stations[call].map(passes) ?? false }
+    /// "Radio only" and the "Show stations heard in the last" setting. "Heard direct" only draws lines, as in APRS++.
+    private func passes(_ s: Station) -> Bool {
+        s.id == focused || s.id == selected?.id || ((!rfOnly || s.via == "RF") && engine.isRecent(s))
+    }
 
     /// The way a packet came: the station, the digipeaters we know positions for, then us (RF) or its iGate.
     private func route(for s: Station) -> [CLLocationCoordinate2D]? {

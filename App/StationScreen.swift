@@ -250,7 +250,8 @@ struct StationsScreen: View {
 
     var body: some View {
         let me = engine.myPosition
-        let list = engine.stations.values.filter { s in
+        let recent = engine.recentStations
+        let list = recent.filter { s in
             (query.isEmpty || s.id.localizedCaseInsensitiveContains(query) || engine.show(s.id).localizedCaseInsensitiveContains(query))
                 && (only == "rf" ? s.via == "RF" : only == "wx" ? s.isWeather : true)
         }
@@ -289,7 +290,7 @@ struct StationsScreen: View {
                 .listStyle(.plain)
                 .searchable(text: $query, prompt: "Find a callsign")
             }
-            .navigationTitle("Stations (\(engine.stations.count))")
+            .navigationTitle("Stations (\(recent.count))")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: Binding(get: { selected.map(SelectedCall.init) }, set: { selected = $0?.id })) { c in
                 StationScreen(call: c.id) { peer in selected = nil; message(peer) }

@@ -22,11 +22,13 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
 ## 0.1.0 (4), not yet uploaded
 
 - About links to the source code on GitHub (https://github.com/khkremer/APRSpp-iOS).
-- Map: Heard direct now shows only the stations your radio heard directly; before, it only added lines to them.
-  (Tester feedback)
+- Settings → History → Show stations heard in the last (15 minutes to 3 days, or everything kept): older stations
+  drop off the map and the list without being deleted; friends always show. As in APRS++ for Android.
+- Map: Heard direct draws lines only to stations heard in the last half hour, and is on by default, as in APRS++
+  for Android.
 - "Heard direct" was sometimes wrong, on the map and on station pages, after the same station was also reported
   over the internet. Fixed.
-- Show on map turns the map's filters off if they would hide the station.
+- Show on map shows the station even when the map's filters would hide it.
 
 ## 0.1.0 (3), TestFlight internal, 2026-12-17
 
