@@ -71,6 +71,7 @@ struct RadioScreen: View {
         }
         .navigationTitle("Radio")
         .onAppear { path = engine.config.path }
+        .task { await engine.refreshRadioSettings() }
         .onDisappear { if path != engine.config.path { engine.config.path = path } }
     }
 
@@ -117,6 +118,7 @@ struct RadioScreen: View {
             if let pct = info?.batteryPct { LabeledContent("Battery", value: "\(pct)%") }
             if let st = info?.settings {
                 Text("Squelch \(st.squelch) · KISS TX delay \(st.kissTxDelay * 10) ms · mic gain \(st.micGain)/7").font(.caption)
+                if st.kissEnabled { warn("The radio's KISS TNC is on, but Connection above is set to Radio protocol, which needs it off: packets may not get through. Turn it off on the radio (General Settings › KISS TNC), or set Connection to KISS.") }
                 if st.kissTxDelay < 15 { warn("KISS TX delay is \(st.kissTxDelay * 10) ms: digipeaters may miss the start of packets. About 300 ms is safer (radio menu › KISS TNC).") }
                 if st.noiseSuppression { warn("Noise suppression is on: it can distort packet tones so digipeaters can't decode them. Try it off.") }
                 if st.squelch == 0 { warn("Squelch is 0 (open): the radio may never find the channel clear to send.") }

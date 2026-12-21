@@ -108,6 +108,35 @@ Review notes:
 
 ## What to Test (per build)
 
+Build 4 (public beta):
+
+    If you use a UV-PRO, GA-5WB, VR-N76 or a related radio over Bluetooth, please install this build: with
+    Connection set to Radio protocol, build 3 could miss everything the radio received.
+
+    Fixed:
+    - Receiving with these radios in Radio protocol mode.
+    - "Show on map" could open in the middle of the ocean, zoomed out to the whole world.
+    - "Heard direct" was sometimes shown for stations that were not heard directly.
+
+    New:
+    - The Radio screen warns if the radio's KISS TNC is on while Connection is set to Radio protocol. The two
+      have to match.
+    - Settings > History > "Show stations heard in the last": hides older stations without deleting them.
+    - Heard direct is now on by default. It draws a green line to each station your radio heard without a
+      digipeater in the last 30 minutes. It does not hide any stations.
+
+    Please try:
+    - Your Bluetooth radio: do packets from other stations show up in Packets, marked RF? Please tell us your
+      radio model and whether Connection is set to Radio protocol or KISS, also if everything works.
+    - Turn the radio off and on again. Does it reconnect, and does it still receive afterwards?
+    - Change a setting on the radio, then choose another APRS channel in the app (Settings > Radio). Does the
+      radio keep your setting?
+    - Open a moving station and tap Show on map. Does the map center on the station?
+
+    To send feedback, take a screenshot in the app and share it through TestFlight, or write to
+    aprspp@khk.net. For radio problems, please include the diagnostics report (Settings > Diagnostics report >
+    Share). It contains your callsign and position.
+
 Build 3 (internal):
 
     New in this build (from APRS++ 1.0.10):

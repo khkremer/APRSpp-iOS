@@ -102,7 +102,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Station page: Show on map (switches to Map and zooms to the track), Navigate, QRZ, aprs.fi links
 - [ ] Weather station: wind/temperature/pressure charts fill in over a few hours
 - [ ] A telemetry station (with PARM/UNIT/EQNS): named, scaled values
-- [ ] Map chips: Trails (blue lines for moving stations), Heard direct (on by default: green lines to RF stations heard direct in the last half hour; nothing is hidden), Radio only
+- [ ] (Heard direct seen working 2026-12-21) Map chips: Trails (blue lines for moving stations), Heard direct (on by default: green lines to RF stations heard direct in the last half hour; nothing is hidden), Radio only
 - [ ] Tapping a station draws its route (orange dashes): through the digipeaters to you, or to its iGate
 - [ ] Quit and relaunch: stations, tracks and the packet list are still there
 - [ ] Settings → History: keep-days stepper; Clear stations and packets / everything
@@ -191,6 +191,8 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] 2026-12-18: BTECH UV-PRO, VGC VR-N7500, and Kenwood TH-D74 through a homemade BB Link: messages, beacons and objects on RF only (APRS-IS not used)
 - [x] 2026-12-18: Mobilinkd TNC4: works, and handles the radio going out of range well
 - [x] 2026-12-21: GA-5WB, radio protocol: no packets from nearby stations (FTX-1, UV-K1 with APRS-TX) reached the app, while the HT app showed at least one. The app never sent REGISTER_NOTIFICATION as upstream does. Turning the radio's KISS TNC off didn't help by itself; with the fix, packets arrive
-- [ ] Not tested: radio protocol with the radio's KISS TNC left on (upstream says the two must match; the app shows no warning)
+- [ ] Radio protocol with the radio's KISS TNC left on (upstream says the two must match): do packets arrive or not?
+- [ ] KISS TNC on with Connection set to Radio protocol: the Radio screen and the Diagnostics report warn; turning it off on the radio clears the warning (on opening the Radio screen, or within a minute)
+- [ ] Change a setting on the radio while connected, then pick another APRS channel in the app: the radio keeps the setting
 - [ ] 2026-12-19: Show on map for a mobile station opened the middle of the world map (other stations were fine). The map was centered on the middle of the track, so one wrong point moved it; now centered on the station. To confirm by the tester in build 4
 - [ ] From those testers, not yet known: UV-PRO and VR-N7500 with the radio protocol or KISS; battery, channel list and radio GPS shown
