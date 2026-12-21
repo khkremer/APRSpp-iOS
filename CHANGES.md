@@ -19,7 +19,7 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
 - Behind the scenes: history, widget and memory log moved out of the engine; the minute history save no longer
   redraws the map.
 
-## 0.1.1 (4), not yet uploaded
+## 0.1.1 (4), TestFlight public beta, 2026-12-21
 
 Follows APRS++ 1.0.10, like build 3.
 
