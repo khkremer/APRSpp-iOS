@@ -561,7 +561,16 @@ final class Engine {
             guard n % 6 == 0 else { continue }
             if let pct = await readBattery(link) { radioInfo?.batteryPct = pct }
             if let d = await link.ask(Benshi.GET_HT_STATUS), let st = RadioStatus.parse(d) { radioInfo?.status = st }
+            await refreshRadioSettings()
         }
+    }
+
+    /// Reads the radio's settings again: they can be changed on the radio while we're connected (KISS TNC, squelch…).
+    func refreshRadioSettings() async {
+        guard let link = radioLink, link.mode == .benshi, radioInfo?.settings != nil,
+              let s = await link.ask(Benshi.READ_SETTINGS).flatMap(RadioSettings.parse),
+              radioLink === link, radioInfo?.settings != s else { return }
+        radioInfo?.settings = s
     }
 
     @ObservationIgnored private var radioStill = StillFilter()
@@ -614,7 +623,10 @@ final class Engine {
     /// Points the radio's APRS/data channel at the memory chosen in settings (some radios forget it).
     private func applyDataChannel(_ link: RadioLink) async {
         let want = config.radioDataChannel
-        guard want != -1, let s = radioInfo?.settings else { return }
+        guard want != -1 else { return }
+        // All settings are written back together: start from what the radio has now, not from an old copy.
+        await refreshRadioSettings()
+        guard radioLink === link, let s = radioInfo?.settings else { return }
         let target: Int? = want == -2 ? nil : want
         guard s.dataChannel != target else { return }
         let updated = s.withDataChannel(target)
@@ -976,6 +988,9 @@ final class Engine {
             if let p = i.batteryPct { out.append("Battery: \(p)%") }
             if let st = i.status {
                 out.append("Status: \(st.inTx ? "transmitting" : st.inRx ? "receiving" : "idle"), squelch \(st.squelchOpen ? "open" : "closed"), GPS \(st.gpsLocked ? "locked" : "no fix"), channel \(st.channel + 1)")
+            }
+            if i.settings?.kissEnabled == true, config.radioProtocol == .benshi {
+                out.append("⚠️ The radio's KISS TNC is on, but Connection is set to Radio protocol, which needs it off. Turn it off on the radio, or set Connection to KISS.")
             }
             // Things upstream found stop digipeaters hearing the radio.
             if let s = i.settings, s.kissEnabled == false || config.radioProtocol == .kiss, s.kissTxDelay < 20 {

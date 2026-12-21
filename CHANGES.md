@@ -21,19 +21,25 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
 
 ## 0.1.0 (4), not yet uploaded
 
-- About links to the source code on GitHub (https://github.com/khkremer/APRSpp-iOS).
-- Settings → History → Show stations heard in the last (15 minutes to 3 days, or everything kept): older stations
-  drop off the map and the list without being deleted; friends always show. As in APRS++ for Android.
+Follows APRS++ 1.0.10, like build 3.
+
+- Receiving with Bluetooth radios in radio protocol mode (UV-PRO, GA-5WB, VR-N76 and relatives): the app never
+  asked the radio to pass on what it hears, as APRS++ does when it connects. With a GA-5WB no received packet
+  reached the app. Fixed.
+- The Radio screen and the Diagnostics report warn when the radio's KISS TNC is on but Connection is set to Radio
+  protocol, which needs it off.
+- Settings changed on the radio while it's connected now show in the app within a minute, and choosing an APRS
+  channel in the app no longer sets them back.
+- Show on map could open in the middle of the ocean, zoomed out to the whole world, when a tracker had sent 0,0
+  (no GPS fix) or another wrong position within the last day. It now centers on the station, and 0,0 isn't added
+  to tracks. It also shows the station when the map's filters would hide it.
 - Map: Heard direct draws lines only to stations heard in the last half hour, and is on by default, as in APRS++
   for Android.
 - "Heard direct" was sometimes wrong, on the map and on station pages, after the same station was also reported
   over the internet. Fixed.
-- Show on map shows the station even when the map's filters would hide it.
-- Bluetooth radios in radio protocol mode (UV-PRO, GA-5WB, VR-N76 and relatives): the app never asked the radio
-  to pass on what it hears, as APRS++ does when it connects, so with a GA-5WB no received packet
-  reached the app. Fixed.
-- Show on map could open in the middle of the ocean, zoomed out to the whole world, when a tracker had sent 0,0
-  (no GPS fix) or another wrong position within the last day. It now centers on the station, and 0,0 isn't added to tracks.
+- Settings > History > Show stations heard in the last (15 minutes to 3 days, or everything kept): older stations
+  drop off the map and the list without being deleted; friends always show. As in APRS++ for Android.
+- About links to the source code on GitHub (https://github.com/khkremer/APRSpp-iOS).
 
 ## 0.1.0 (3), TestFlight internal, 2026-12-17
 
