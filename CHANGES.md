@@ -13,6 +13,9 @@ given out can be found. Upstream changes are in APRS++'s release notes on https:
 - "Heard direct" was sometimes wrong, on the map and on station pages, after the same station was also reported
   over the internet. Fixed.
 - Show on map shows the station even when the map's filters would hide it.
+- Bluetooth radios in radio protocol mode (UV-PRO, GA-5WB, VR-N76 and relatives): the app never asked the radio
+  to pass on what it hears, as APRS++ does when it connects, so packets received on the radio may not have
+  reached the app. Fixed.
 - Show on map could open in the middle of the ocean, zoomed out to the whole world, when a tracker had sent 0,0
   (no GPS fix) or another wrong position within the last day. It now centers on the station, and 0,0 isn't added to tracks.
 

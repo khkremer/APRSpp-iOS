@@ -482,7 +482,11 @@ final class Engine {
         radioState = .connected
         radioWait = 5
         note("Radio: connected to \(bluetooth.connectedName ?? config.radioName) (\(config.radioProtocol == .benshi ? "radio protocol" : "KISS"))")
-        if config.radioProtocol == .benshi { Task { await radioSession(link) } }
+        if config.radioProtocol == .benshi {
+            // Without this the radio passes on nothing it hears (iOS port: missed until 2026-12-21).
+            link.registerForEvents()
+            Task { await radioSession(link) }
+        }
     }
 
     private func radioClosed(_ why: String) {
