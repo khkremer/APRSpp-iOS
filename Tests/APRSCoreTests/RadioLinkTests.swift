@@ -70,6 +70,16 @@ struct RadioLinkTests {
         #expect(await r.link.request(Benshi.READ_SETTINGS) == [5])
     }
 
+    @Test func registersForEvents() {
+        let r = FakeRadio(mode: .benshi)
+        r.link.registerForEvents()
+        // FF 01 00 01 | 00 02 00 06 01, as upstream's BenshiTest: the bare message is the part after the header.
+        #expect(r.written == [[0x00, 0x02, 0x00, 0x06, 0x01]])
+        let k = FakeRadio(mode: .kiss)
+        k.link.registerForEvents()
+        #expect(k.written.isEmpty)
+    }
+
     @Test func requestTimesOut() async {
         let r = FakeRadio(mode: .benshi)
         r.answer = false

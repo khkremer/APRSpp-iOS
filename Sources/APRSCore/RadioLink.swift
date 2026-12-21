@@ -110,6 +110,13 @@ public final class RadioLink {
         if requestWaiters.isEmpty { requestBusy = false } else { requestWaiters.removeFirst().resume() }
     }
 
+    /// Asks the radio to send events (status changes and received packets), as APRS++ does when the link opens
+    /// (Links.kt). No reply is awaited.
+    public func registerForEvents() {
+        guard mode == .benshi, !closed else { return }
+        write(Array(Benshi.frame(Benshi.REGISTER_NOTIFICATION, [UInt8(Benshi.EVENT_HT_STATUS_CHANGED)]).dropFirst(4)))
+    }
+
     /// Asks [command] and returns the reply's data (after the status byte) when the status is success.
     public func ask(_ command: Int, _ body: [UInt8] = []) async -> [UInt8]? {
         guard let r = await request(command, body), r.first == 0 else { return nil }
