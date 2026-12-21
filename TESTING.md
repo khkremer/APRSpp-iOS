@@ -34,7 +34,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Log shows "firmware …, N channels, battery …%"; status bar shows battery
 - [ ] Radio screen shows firmware, battery, the radio's own beacon, the channel list
 - [ ] APRS channel picker: choose a channel; log says "APRS now goes out on …"; the radio really uses it
-- [ ] Packets heard on RF appear with "RF" (map, Packets)
+- [x] 2026-12-21: Packets heard on RF appear with "RF" (map, Packets)
 - [ ] Beacon on RF: the radio transmits; a digipeater repeats it; Beacon alert says "Repeated by …"
 - [ ] Message on RF: shows "heard digipeated" when a digi repeats it, "delivered ✓" on the ack
 - [ ] Incoming RF message is acked on RF
@@ -211,6 +211,7 @@ Run `xcodegen generate` before building whenever files were added.
 ## Tester reports (TestFlight build 3)
 - [x] 2026-12-18: BTECH UV-PRO, VGC VR-N7500, and Kenwood TH-D74 through a homemade BB Link: messages, beacons and objects on RF only (APRS-IS not used)
 - [x] 2026-12-18: Mobilinkd TNC4: works, and handles the radio going out of range well
-- [ ] 2026-12-21: GA-5WB, radio protocol: no packets from nearby stations (FTX-1, UV-K1 with APRS-TX) reached the app, while the HT app showed at least one. The app never sent REGISTER_NOTIFICATION as upstream does; now it does. Check: those stations appear in Packets with "RF", and the Diagnostics "heard N packets" count goes up
+- [x] 2026-12-21: GA-5WB, radio protocol: no packets from nearby stations (FTX-1, UV-K1 with APRS-TX) reached the app, while the HT app showed at least one. The app never sent REGISTER_NOTIFICATION as upstream does. Turning the radio's KISS TNC off didn't help by itself; with the fix, packets arrive
+- [ ] Not tested: radio protocol with the radio's KISS TNC left on (upstream says the two must match; the app shows no warning)
 - [ ] 2026-12-19: Show on map for a mobile station opened the middle of the world map (other stations were fine). The map was centered on the middle of the track, so one wrong point moved it; now centered on the station. To confirm by the tester in build 4
 - [ ] From those testers, not yet known: UV-PRO and VR-N7500 with the radio protocol or KISS; battery, channel list and radio GPS shown

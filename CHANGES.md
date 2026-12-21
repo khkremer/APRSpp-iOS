@@ -30,7 +30,7 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
   over the internet. Fixed.
 - Show on map shows the station even when the map's filters would hide it.
 - Bluetooth radios in radio protocol mode (UV-PRO, GA-5WB, VR-N76 and relatives): the app never asked the radio
-  to pass on what it hears, as APRS++ does when it connects, so packets received on the radio may not have
+  to pass on what it hears, as APRS++ does when it connects, so with a GA-5WB no received packet
   reached the app. Fixed.
 - Show on map could open in the middle of the ocean, zoomed out to the whole world, when a tracker had sent 0,0
   (no GPS fix) or another wrong position within the last day. It now centers on the station, and 0,0 isn't added to tracks.
