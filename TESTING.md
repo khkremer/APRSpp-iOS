@@ -196,7 +196,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Status line: the weather picture and "rain … /h" when it rains
 - [x] 2026-12-21: Station page → Weather: touching or sliding on a chart shows "Report at …" on top and a marker in every chart; Clear goes back; the rain chart shows when it rains
 - [x] 2026-12-21: Settings → Map and screen → Map colors: Always light / Always dark / Match the app change only the map
-- [ ] Keep the screen on: the phone doesn't lock while APRS++ is in front; it does in another app
+- [x] 2026-12-21: Keep the screen on: the phone doesn't lock while APRS++ is in front; it does in another app
 - [x] 2026-12-21: Stations tab: Nearest and Weather stay selected after leaving the tab and after restarting the app
 - [x] 2026-12-21: Place an object: "Once" sends it once (Objects list says "Done sending"); the iGate log shows one packet, then three when it was removed
 - [ ] Place an object: "2 times" every 2 min sends two; "Until it's removed" keeps sending
