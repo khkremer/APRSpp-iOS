@@ -3,7 +3,7 @@
 APRS++ for iOS, by build. Each build is tagged in git (`build-<version>-<build>`), so the source of any build
 given out can be found. Upstream changes are in APRS++'s release notes on https://aprs.linology.tech.
 
-## 0.1.0 (4), not yet uploaded
+## 0.1.1 (4), not yet uploaded
 
 Follows APRS++ 1.0.10, like build 3.
 

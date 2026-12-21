@@ -108,7 +108,7 @@ Review notes:
 
 ## What to Test (per build)
 
-Build 4 (public beta):
+0.1.1 (4) (public beta):
 
     If you use a UV-PRO, GA-5WB, VR-N76 or a related radio over Bluetooth, please install this build: with
     Connection set to Radio protocol, build 3 could miss everything the radio received.
