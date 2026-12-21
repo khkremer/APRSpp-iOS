@@ -184,24 +184,26 @@ Run `xcodegen generate` before building whenever files were added.
 
 ## Engine split (branch engine-split: history, widget and memory log moved out of Engine.swift)
 - [x] Simulator, 2026-12-17: saved history loads (422 stations, 24k track points), is saved every minute, and the memory log keeps writing; map redraws about one per packet in the foreground (as before) and none in the background
+- [x] 2026-12-21: Phone: stations, messages and friends still there after updating from the master build
 - [ ] Phone: map, station pages (track, weather, telemetry), Packets and the Stations list look as before after a restart
 - [ ] Settings → Clear history empties the map and lists; with messages, the conversations too
 - [ ] Widget: still follows radio/internet status and new messages in the background; Diagnostics shows "Widget: … N updates"
 - [ ] Diagnostics "== Memory ==" lines still list stations, track points and packets
 
 ## APRS++ 1.0.11-1.0.12 changes (branch port-1.0.12)
-- [ ] Weather stations on the map and in the station list show a weather picture (🌧️ 🌨️ 💨 🌙 ☀️ …) when their report is under 2 h old; older ones the plain weather symbol
+- [x] 2026-12-21: Weather stations on the map and in the station list show a weather picture (🌧️ 🌨️ 💨 🌙 ☀️ …) when their report is under 2 h old; older ones the plain weather symbol
 - [ ] At night, a calm dry weather station shows 🌙; by day 🌤️ (or ☀️/⛅/☁️ for stations that report sunlight)
 - [ ] Status line: the weather picture and "rain … /h" when it rains
-- [ ] Station page → Weather: touching or sliding on a chart shows "Report at …" on top and a marker in every chart; Clear goes back; the rain chart shows when it rains
-- [ ] Settings → Map and screen → Map colors: Always light / Always dark / Match the app change only the map
+- [x] 2026-12-21: Station page → Weather: touching or sliding on a chart shows "Report at …" on top and a marker in every chart; Clear goes back; the rain chart shows when it rains
+- [x] 2026-12-21: Settings → Map and screen → Map colors: Always light / Always dark / Match the app change only the map
 - [ ] Keep the screen on: the phone doesn't lock while APRS++ is in front; it does in another app
-- [ ] Stations tab: Nearest and Weather stay selected after leaving the tab and after restarting the app
-- [ ] Place an object: "Once" sends it once (Objects list says "Done sending"); "2 times" every 2 min sends two; "Until it's removed" keeps sending
-- [ ] Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
+- [x] 2026-12-21: Stations tab: Nearest and Weather stay selected after leaving the tab and after restarting the app
+- [x] 2026-12-21: Place an object: "Once" sends it once (Objects list says "Done sending"); the iGate log shows one packet, then three when it was removed
+- [ ] Place an object: "2 times" every 2 min sends two; "Until it's removed" keeps sending
+- [x] 2026-12-21: Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
 - [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours)
 - [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
-- [ ] KISS over TCP on the phone: Settings → Radio → TNC on the network, Dire Wolf's address (KISSPORT 8001 on the iGate is off now); iOS asks for Local Network access; packets appear with via RF; stopping Dire Wolf shows Reconnecting and it comes back
+- [x] 2026-12-21: KISS over TCP on the phone, with Dire Wolf on the iGate (KISSPORT 8001): packets appear with via RF; after Dire Wolf was down for 20 s the app reconnected by itself, about 17 s after it was back
 
 ## Show stations heard in the last (APRS++ setting)
 - [ ] Settings → History → "Show stations heard in the last" 15 minutes: older stations and their trails leave the map, the Stations list and the counts; friends stay; "Everything kept" brings them back
