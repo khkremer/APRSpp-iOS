@@ -207,7 +207,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Place an object: "2 times" every 2 min sends two; "Until it's removed" keeps sending
 - [x] 2026-12-21: Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
 - [x] 2026-12-22: Widget too full (medium: weather, message, 4 friends; seen on the phone): fixed; checked all sizes in the simulator, also with an emergency, large text and the size of a small phone
-- [ ] Phone, build 7: medium widget with several friends on the air shows the status line and whole rows
+- [x] 2026-12-22: Phone, build 7: medium widget with several friends on the air shows the status line and whole rows
 - [x] 2026-12-22, build 7: 20 widget updates in 35 minutes, several of them with the app open (build 6: 289 in 2 hours)
 - [x] 2026-12-22: messages both ways with an FTX-1 over the radio, each acknowledged
 - [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours). 2026-12-22: 468 updates overnight, because after iOS started the app in the background it counted as on screen; fixed. Build 6: still 289 in 2 hours, because the check for changes compared JSON whose field order varies; fixed in build 7 (simulator: 11 a minute before, 0 after with nothing changing), check again
