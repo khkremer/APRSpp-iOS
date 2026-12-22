@@ -56,6 +56,10 @@ struct Config: Codable, Equatable {
     var maxTries = 6
     /// The nearest weather report in the status bar.
     var showWeather = true
+    /// The map's look, apart from the app's: "app" (match it), "light" or "dark" (APRS++ 1.0.11).
+    var mapColors = "app"
+    /// Keep the screen on while APRS++ is open in front (APRS++ 1.0.12).
+    var keepScreenOn = false
 
     /// Days to keep stations, weather, telemetry and the packet log (tracks: a day at most).
     var keepDays = 7
@@ -86,6 +90,8 @@ struct Config: Codable, Equatable {
 
     /// "bluetooth" (a radio or TNC over Bluetooth LE) or "audio" (any radio through a Digirig: the phone is the modem).
     var radioKind = "bluetooth"
+    /// radioKind "tcp": the network TNC's "host:port", kept apart from the Bluetooth radio (APRS++ 1.0.12).
+    var tcpAddress = ""
     var ptt = AudioModem.Ptt.vox
     var modemTxDelayMs = 300
     /// Transmit level, percent.
@@ -139,6 +145,8 @@ struct Config: Codable, Equatable {
         retryStepS = v(.retryStepS, d.retryStepS)
         maxTries = v(.maxTries, d.maxTries)
         showWeather = v(.showWeather, d.showWeather)
+        mapColors = v(.mapColors, d.mapColors)
+        keepScreenOn = v(.keepScreenOn, d.keepScreenOn)
         positionSource = v(.positionSource, d.positionSource)
         fixedLat = v(.fixedLat, d.fixedLat)
         fixedLon = v(.fixedLon, d.fixedLon)
@@ -162,6 +170,7 @@ struct Config: Codable, Equatable {
         blocked = v(.blocked, d.blocked)
         radioOn = v(.radioOn, d.radioOn)
         radioKind = v(.radioKind, d.radioKind)
+        tcpAddress = v(.tcpAddress, d.tcpAddress)
         ptt = v(.ptt, d.ptt)
         modemTxDelayMs = v(.modemTxDelayMs, d.modemTxDelayMs)
         modemTxLevel = v(.modemTxLevel, d.modemTxLevel)
@@ -177,9 +186,9 @@ struct Config: Codable, Equatable {
         case callsign, aprsIs, server, rangeKm, transmit, symbol, comment, beaconFormat, micEStatus, beaconMode, beaconMinutes
         case smartPreset, sbFastSpeed, sbFastRate, sbSlowSpeed, sbSlowRate, sbBase, units, answerQueries
         case longMessages, rfGroups, groups, muted, blocked, positionSource, fixedLat, fixedLon, radioGpsSystems, digipeater
-        case retryStepS, maxTries, showWeather, keepDays, showMinutes, emergency, retryWhenHeard, friendAlerts, friendGapMin
+        case retryStepS, maxTries, showWeather, mapColors, keepScreenOn, keepDays, showMinutes, emergency, retryWhenHeard, friendAlerts, friendGapMin
         case proximity = "proximityM"
-        case tactical, qrxAutoPull, mailAuto, templates, keepRunning, radioKind, ptt, modemTxDelayMs, modemTxLevel
+        case tactical, qrxAutoPull, mailAuto, templates, keepRunning, radioKind, tcpAddress, ptt, modemTxDelayMs, modemTxLevel
         case radioOn, radioId, radioName, radioProtocol, radioDataChannel, path, routing
     }
     private enum LegacyKeys: String, CodingKey { case proximityMiles = "proximity" }
@@ -212,6 +221,7 @@ struct Config: Codable, Equatable {
     func sameRadio(as o: Config) -> Bool {
         radioOn == o.radioOn && radioId == o.radioId && radioProtocol == o.radioProtocol && radioKind == o.radioKind
             && (radioKind != "audio" || (ptt == o.ptt && modemTxDelayMs == o.modemTxDelayMs && modemTxLevel == o.modemTxLevel))
+            && (radioKind != "tcp" || tcpAddress == o.tcpAddress)
     }
 
     /// The path as a list ("WIDE1-1,WIDE2-1" → two entries).

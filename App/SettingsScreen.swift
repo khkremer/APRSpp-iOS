@@ -189,6 +189,14 @@ struct SettingsScreen: View {
                     Text("For distances, speeds, temperature and rain everywhere in the app. Automatic follows your phone's region (now: \(Units.fromRegion() ? "kilometres" : "miles")).")
                 }
                 Section {
+                    Picker("Map colors", selection: $engine.config.mapColors) {
+                        Text("Match the app").tag("app"); Text("Always light").tag("light"); Text("Always dark").tag("dark")
+                    }
+                    Toggle("Keep the screen on", isOn: $engine.config.keepScreenOn)
+                } header: { Text("Map and screen") } footer: {
+                    Text("The map can stay light while the app is dark (easier to read in sunlight), or dark while the app is light (easier on the eyes at night). Keep the screen on is for a car mount: it applies only while APRS++ is open in front.")
+                }
+                Section {
                     Toggle("Nearest weather in the status bar", isOn: $engine.config.showWeather)
                     Picker("Show stations heard in the last", selection: $engine.config.showMinutes) {
                         ForEach([15, 30, 60, 120, 240, 480, 720, 1440, 4320, 0], id: \.self) { Text(Self.showLabel($0)).tag($0) }
@@ -219,7 +227,7 @@ struct SettingsScreen: View {
                 } footer: { Text("For when something isn't working: a summary of every part of the station, to copy or share.") }
 
                 Section {
-                    LabeledContent("Version", value: Engine.version)
+                    LabeledContent("Version", value: Engine.versionAndBuild)
                     Link("N4MAH on QRZ (APRS++)", destination: URL(string: "https://www.qrz.com/db/N4MAH")!)
                     Link("K5KHK on QRZ (iOS port)", destination: URL(string: "https://www.qrz.com/db/K5KHK")!)
                     Link("APRS++ website", destination: URL(string: "https://aprs.linology.tech")!)

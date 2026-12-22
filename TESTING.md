@@ -56,7 +56,12 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] "Keep running in the background" on: blue location pill; APRS-IS messages still arrive with the phone locked
 - [ ] Timed/smart beacons continue with the phone locked (check aprs.fi)
 - [ ] Setting off: no pill; an RF message via the radio still wakes the app and notifies
-- [ ] After iOS ends the app (or a phone restart): radio packets relaunch it in the background (hard to force; note if seen)
+- [x] 2026-12-21, seen with an iOS update at about 22:30: after the phone restarted, iOS started the app in the background by itself and the radio and APRS-IS reconnected
+- [ ] But until the app was opened (05:32) it only ran in short wake-ups, 3 to 21 minutes apart: no beacons (the iGate heard none from 22:14 to 05:32), no position. With "While Using" location permission iOS doesn't let it start location in the background. Now a notification asks to open the app
+- [x] Simulator, 2026-12-22 (background start imitated): the notification appears after 5 s, silent, with sound during an emergency beacon; opening the app removes it; none after a normal launch, after leaving the app within 5 s, or with "Keep running" off
+- [x] 2026-12-22, build 6 on the phone: after a restart iOS started the app by itself and the notification came; 10 s after opening the app the iGate heard a beacon
+- [x] 2026-12-21: before the update, 6 hours without a restart: APRS-IS stayed connected, memory level (about 290 MB; 147 MB after the restart), the radio reconnected by itself in the background (21:23), beacons every 10 minutes on the iGate
+- [x] 2026-12-22, build 6, 2 hours in the background, walking in and out of Bluetooth range: no restart, APRS-IS connected all the time, radio connected 101 of 116 minutes and back by itself after all five dropouts; all 23 packets the iGate heard from two other radios while the radio was connected arrived (2 more fell into dropouts); memory 142-231 MB in the background
 
 ## Groups, bulletins, RF groups
 - [ ] Join an ANSRVR group (e.g. a test group); "J GROUP" is sent and acked by ANSRVR; member time shows
@@ -181,6 +186,31 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] Start APRS++: APRS-IS connects, the radio reconnects, GPS and beacons resume
 - [x] Quit, leave the app, open it again from the Home Screen: still stopped (until iOS closed it in the meantime; then it starts normally)
 - [ ] Stations with alternate-table symbols show their own icons: LoRa iGates ("La") as 📶, not 🚑; \n as 🔺, \s as 🚢
+
+## Engine split (branch engine-split: history, widget and memory log moved out of Engine.swift)
+- [x] Simulator, 2026-12-17: saved history loads (422 stations, 24k track points), is saved every minute, and the memory log keeps writing; map redraws about one per packet in the foreground (as before) and none in the background
+- [x] 2026-12-21: Phone: stations, messages and friends still there after updating from the master build
+- [ ] Phone: map, station pages (track, weather, telemetry), Packets and the Stations list look as before after a restart
+- [ ] Settings → Clear history empties the map and lists; with messages, the conversations too
+- [ ] Widget: still follows radio/internet status and new messages in the background; Diagnostics shows "Widget: … N updates"
+- [ ] Diagnostics "== Memory ==" lines still list stations, track points and packets
+
+## APRS++ 1.0.11-1.0.12 changes (branch port-1.0.12)
+- [x] 2026-12-21: Weather stations on the map and in the station list show a weather picture (🌧️ 🌨️ 💨 🌙 ☀️ …) when their report is under 2 h old; older ones the plain weather symbol
+- [ ] At night, a calm dry weather station shows 🌙; by day 🌤️ (or ☀️/⛅/☁️ for stations that report sunlight)
+- [ ] Status line: the weather picture and "rain … /h" when it rains
+- [x] 2026-12-21: Station page → Weather: touching or sliding on a chart shows "Report at …" on top and a marker in every chart; Clear goes back; the rain chart shows when it rains
+- [x] 2026-12-21: Settings → Map and screen → Map colors: Always light / Always dark / Match the app change only the map
+- [x] 2026-12-21: Keep the screen on: the phone doesn't lock while APRS++ is in front; it does in another app
+- [x] 2026-12-21: Stations tab: Nearest and Weather stay selected after leaving the tab and after restarting the app
+- [x] 2026-12-21: Place an object: "Once" sends it once (Objects list says "Done sending"); the iGate log shows one packet, then three when it was removed
+- [ ] Place an object: "2 times" every 2 min sends two; "Until it's removed" keeps sending
+- [x] 2026-12-21: Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
+- [x] 2026-12-22: Widget too full (medium: weather, message, 4 friends; seen on the phone): fixed; checked all sizes in the simulator, also with an emergency, large text and the size of a small phone
+- [ ] Phone, build 7: medium widget with several friends on the air shows the status line and whole rows
+- [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours). 2026-12-22: 468 updates overnight, because after iOS started the app in the background it counted as on screen; fixed. Build 6: still 289 in 2 hours, because the check for changes compared JSON whose field order varies; fixed in build 7 (simulator: 11 a minute before, 0 after with nothing changing), check again
+- [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
+- [x] 2026-12-21: KISS over TCP on the phone, with Dire Wolf on the iGate (KISSPORT 8001): packets appear with via RF; after Dire Wolf was down for 20 s the app reconnected by itself, about 17 s after it was back
 
 ## Show stations heard in the last (APRS++ setting)
 - [ ] Settings → History → "Show stations heard in the last" 15 minutes: older stations and their trails leave the map, the Stations list and the counts; friends stay; "Everything kept" brings them back

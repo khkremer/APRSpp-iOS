@@ -37,6 +37,10 @@ import Observation
     static var tempUnit: String { metric ? "°C" : "°F" }
     static func tempValue(f: Double) -> Double { metric ? (f - 32) * 5 / 9 : f }
 
+    /// Rain as a number in the user's unit (inches or mm), for charts (APRS++ 1.0.12).
+    static func rainValue(hundredths: Int) -> Double { metric ? Double(hundredths) * 0.254 : Double(hundredths) / 100 }
+    static var rainUnit: String { metric ? "mm" : "in" }
+
     /// Rain from APRS hundredths of an inch.
     static func rain(hundredths: Int) -> String {
         metric ? String(format: "%.1f mm", Double(hundredths) * 0.254) : String(format: "%.2f in", Double(hundredths) / 100)

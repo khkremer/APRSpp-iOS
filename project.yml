@@ -30,7 +30,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: radio.k5khk.aprspp
         # Bump MARKETING_VERSION per release; CURRENT_PROJECT_VERSION per build given to anyone.
         MARKETING_VERSION: "0.1.1"
-        CURRENT_PROJECT_VERSION: "5"
+        CURRENT_PROJECT_VERSION: "7"
         DEVELOPMENT_TEAM: 3J62X4A94X
         CODE_SIGN_STYLE: Automatic
         SWIFT_VERSION: "5.9"
@@ -46,6 +46,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSBluetoothAlwaysUsageDescription: APRS++ connects to your radio or TNC over Bluetooth to send and receive APRS packets.
         NSMicrophoneUsageDescription: APRS++ listens to your radio through an audio interface (such as a Digirig) to receive APRS packets.
+        NSLocalNetworkUsageDescription: APRS++ connects to a TNC on your network (such as Dire Wolf on a Raspberry Pi) when you choose one as your radio.
         NSLocationWhenInUseUsageDescription: APRS++ uses your location to show stations near you and, when you turn beaconing on, to send your position.
         ITSAppUsesNonExemptEncryption: false
         CFBundleURLTypes:
@@ -80,7 +81,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: radio.k5khk.aprspp.widget
         MARKETING_VERSION: "0.1.1"
-        CURRENT_PROJECT_VERSION: "5"
+        CURRENT_PROJECT_VERSION: "7"
         DEVELOPMENT_TEAM: 3J62X4A94X
         CODE_SIGN_STYLE: Automatic
         SWIFT_VERSION: "5.9"

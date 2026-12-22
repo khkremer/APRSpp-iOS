@@ -4,7 +4,6 @@ import CoreLocation
 import Foundation
 import UIKit
 import UserNotifications
-import WidgetKit
 
 /// A station (or object) last heard, as the map shows it.
 struct Station: Identifiable, Equatable, Codable {
@@ -126,16 +125,15 @@ final class Engine {
     }
 
     private(set) var isState: LinkState = .off
-    private(set) var packets: [PacketEntry] = []
-    private(set) var stations: [String: Station] = [:]
-    /// Status texts (">…") by station.
-    private(set) var statuses: [String: String] = [:]
-    /// Positions over the last day, weather and telemetry reports, telemetry descriptions.
-    private(set) var tracks: [String: [TrackPoint]] = [:]
-    private(set) var weather: [String: [WeatherRow]] = [:]
-    private(set) var telemetry: [String: [TelemetryRow]] = [:]
-    private(set) var telemetryMeta: [String: TelemetryMeta] = [:]
-    private var historyDirty = false
+    /// What's been heard (upstream keeps it in its database). The engine writes it; screens read it through these.
+    let history = HistoryStore()
+    var packets: [PacketEntry] { history.packets }
+    var stations: [String: Station] { history.stations }
+    var statuses: [String: String] { history.statuses }
+    var tracks: [String: [TrackPoint]] { history.tracks }
+    var weather: [String: [WeatherRow]] { history.weather }
+    var telemetry: [String: [TelemetryRow]] { history.telemetry }
+    var telemetryMeta: [String: TelemetryMeta] { history.telemetryMeta }
     /// A station to show on the map (from a station page or the Stations list).
     var mapFocus: String?
     /// Connection events, newest first.
@@ -155,15 +153,18 @@ final class Engine {
 
     let location = LocationProvider()
     let bluetooth = Bluetooth()
+    /// A TNC on the network (KISS over TCP), when that's the radio type.
+    private let tcpTnc = TcpTnc()
 
     enum RadioState: Equatable {
-        case off, noRadio, bluetoothOff, connecting, waiting, connected
+        case off, noRadio, noAddress, bluetoothOff, connecting, waiting, connected
         case reconnecting(String)
 
         var label: String {
             switch self {
             case .off: return "Off"
             case .noRadio: return "No radio chosen"
+            case .noAddress: return "No network TNC address set"
             case .bluetoothOff: return "Bluetooth is off or not allowed"
             case .connecting: return "Connecting…"
             case .waiting: return "Waiting for the radio (on and in range?)"
@@ -194,17 +195,17 @@ final class Engine {
     /// Show "Quit APRS++?" (the power button, Settings): quitting always asks first.
     var askQuit = false
 
-    /// The app is on screen (scene active); set by the app. For the memory log, and the map draws nothing while false.
-    var appActive = true
-    @ObservationIgnored private var locationCount = 0
-    @ObservationIgnored private var memLast = (mb: 0, loc: 0, rf: 0, inet: 0, map: 0, mapBg: 0)
-    @ObservationIgnored private var memWarned = false
+    /// The app is on screen (scene active); set by the app. For the memory log and the widget's update budget, and the
+    /// map draws nothing while false. False until a scene is active: iOS can relaunch the app in the background.
+    var appActive = false
+    /// The app has been on screen since it was started (also behind a permission question, when it isn't active).
+    @ObservationIgnored var wasOnScreen = false
+    @ObservationIgnored private let memory = MemoryMonitor()
 
-    static let maxPackets = 3000
-    nonisolated static let maxTrackPoints = 2000
-    static let trackMinGap: TimeInterval = 15
     static let software = "APRSpp-iOS"
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
+    /// With the build number, as in TestFlight: "0.1.1 (6)".
+    static var versionAndBuild: String { version + ((Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).map { " (\($0))" } ?? "") }
 
     var myCall: String { config.callsign.uppercased() }
     /// Sending is on and the callsign can log in with a passcode.
@@ -215,7 +216,7 @@ final class Engine {
     func start() {
         guard !started else { return }
         started = true
-        loadHistory()
+        history.load(keepDays: config.keepDays)
         applyRetries()
         Units.shared.metric = Units.resolve(config.units)
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
@@ -227,7 +228,7 @@ final class Engine {
         location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
             guard let self else { return }
-            self.locationCount += 1
+            self.memory.locationCount += 1
             // The spot set on the map wins; the radio's GPS, when it's the source and has a fresh fix, too.
             guard self.config.positionSource == "phone" || (self.config.positionSource == "radio" && !self.radioFixFresh) else { return }
             self.updateFilter()
@@ -259,6 +260,7 @@ final class Engine {
         #endif
         reconnect()
         startTicker()
+        watchForBackgroundStart()
     }
 
     private func startTicker() {
@@ -433,6 +435,7 @@ final class Engine {
         stopModem()
         guard config.radioOn else { radioState = .off; return }
         if config.radioKind == "audio" { startModem(); return }
+        if config.radioKind == "tcp" { startTcp(); return }
         guard let id = UUID(uuidString: config.radioId) else { radioState = .noRadio; return }
         bluetooth.activate()
         switch bluetooth.state {
@@ -442,7 +445,11 @@ final class Engine {
         default: radioState = .bluetoothOff; return
         }
         radioState = .connecting
-        bluetooth.onReady = { [weak self] in self?.radioReady() }
+        bluetooth.onReady = { [weak self] in
+            guard let self else { return }
+            let bt = self.bluetooth
+            self.radioReady(mode: self.config.radioProtocol, name: bt.connectedName ?? self.config.radioName) { bt.write($0) }
+        }
         bluetooth.onData = { [weak self] bytes in self?.radioLink?.receive(bytes) }
         bluetooth.onClosed = { [weak self] why in self?.radioClosed(why) }
         if !bluetooth.connect(id: id, mode: config.radioProtocol) {
@@ -458,17 +465,31 @@ final class Engine {
         }
     }
 
+    /// KISS over TCP (APRS++ 1.0.12): connects, and on a drop reconnects like a Bluetooth radio (at once after a
+    /// working connection, else waiting longer each time).
+    private func startTcp() {
+        guard TcpTnc.parse(config.tcpAddress) != nil else { radioState = .noAddress; return }
+        radioState = .connecting
+        let tnc = tcpTnc
+        let address = config.tcpAddress
+        tnc.onReady = { [weak self] in self?.radioReady(mode: .kiss, name: "KISS over TCP · \(address)") { tnc.write($0) } }
+        tnc.onData = { [weak self] bytes in self?.radioLink?.receive(bytes) }
+        tnc.onClosed = { [weak self] why in self?.radioClosed("network TNC: " + why) }
+        tnc.connect(address)
+    }
+
     private func closeRadio(keepBluetooth: Bool = false) {
         bluetooth.onClosed = nil
         if !keepBluetooth { bluetooth.disconnect() }
+        tcpTnc.onClosed = { _ in }
+        tcpTnc.close()
         radioLink?.close()
         radioLink = nil
         radioInfo = nil
     }
 
-    private func radioReady() {
-        let bt = bluetooth
-        let link = RadioLink(mode: config.radioProtocol) { bytes in bt.write(bytes) }
+    private func radioReady(mode: RadioLink.Mode, name: String, write: @escaping ([UInt8]) -> Void) {
+        let link = RadioLink(mode: mode, write: write)
         link.onFrame = { [weak self] f in self?.receive(f, via: "RF") }
         link.onInfo = { [weak self] t in self?.note("Radio: \(t)") }
         link.onEvent = { [weak self] type, data in self?.radioEvent(type, data) }
@@ -481,8 +502,8 @@ final class Engine {
         radioLink = link
         radioState = .connected
         radioWait = 5
-        note("Radio: connected to \(bluetooth.connectedName ?? config.radioName) (\(config.radioProtocol == .benshi ? "radio protocol" : "KISS"))")
-        if config.radioProtocol == .benshi {
+        note("Radio: connected to \(name) (\(mode == .benshi ? "radio protocol" : "KISS"))")
+        if mode == .benshi {
             // Without this the radio passes on nothing it hears (iOS port: missed until 2026-12-21).
             link.registerForEvents()
             Task { await radioSession(link) }
@@ -855,7 +876,7 @@ final class Engine {
     /// Places an object and sends it right away (when we can; otherwise at the next chance).
     func placeObject(_ o: MyObject) {
         var o = o
-        if !transmit(o.report(live: true)).isEmpty { o.lastSent = Date() }
+        if !transmit(o.report(live: true)).isEmpty { o.lastSent = Date(); o.sendsLeft = o.sendsLeft.map { $0 - 1 } }
         objects.append(o)
         MyObject.save(objects)
     }
@@ -884,8 +905,11 @@ final class Engine {
                 changed = true
             } else if let e = o.expires, now >= e {
                 removeObject(o.id)
-            } else if now.timeIntervalSince(o.lastSent ?? .distantPast) >= Double(o.intervalMin * 60), canSend {
-                if !transmit(o.report(live: true)).isEmpty { objects[i].lastSent = now; changed = true }
+            } else if (o.sendsLeft ?? 1) > 0, now.timeIntervalSince(o.lastSent ?? .distantPast) >= Double(o.intervalMin * 60), canSend {
+                // A set number of sends ("twice, 20 minutes apart"): stop once they've all gone out. It stays on maps until it expires.
+                if !transmit(o.report(live: true)).isEmpty {
+                    objects[i].lastSent = now; objects[i].sendsLeft = o.sendsLeft.map { $0 - 1 }; changed = true
+                }
             }
         }
         if changed { MyObject.save(objects) }
@@ -939,7 +963,7 @@ final class Engine {
         var out: [String] = []
         func ago(_ t: Date?) -> String { t.map { "\(Int(Date().timeIntervalSince($0)))s ago" } ?? "never" }
         let c = config
-        out.append("APRS++ for iOS \(Self.version) · iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
+        out.append("APRS++ for iOS \(Self.versionAndBuild) · iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
         out.append("== Summary ==")
         out.append("Call sign: \(c.callsign.isEmpty ? "(not set)" : c.callsign)" + (!c.callsign.isEmpty && !Aprs.isValidCall(c.callsign) ? " — NOT VALID" : "")
                    + " · sending \(c.transmit ? "allowed" : "OFF") · routing \(c.routing)")
@@ -952,7 +976,7 @@ final class Engine {
         out.append("Digipeater: \(c.digipeater)" + (c.digipeater != "off" ? " · relayed \(relayCount)" : ""))
         out.append("Messages: \(book.messages.count) stored, \(book.messages.filter(\.pending).count) being sent · retries every \(c.retryStepS) s, \(c.maxTries) copies")
         if !WidgetSnapshot.available { out.append("Widget: not working — this build isn't signed with the App Group (Signing & Capabilities in Xcode)") }
-        else { out.append("Widget: \(WidgetSnapshot.fileInfo) · \(widgetReloads) updates" + (widgetError.map { " · WRITE FAILED: \($0)" } ?? "")) }
+        else { out.append("Widget: \(WidgetSnapshot.fileInfo) · \(widget.reloads) updates" + (widget.error.map { " · WRITE FAILED: \($0)" } ?? "")) }
         out.append("Stations: \(stations.count) · friends \(friends.count) · objects \(objects.count)")
         if let i = radioInfo {
             out.append("")
@@ -991,48 +1015,12 @@ final class Engine {
 
     // MARK: - Widget
 
-    private var lastWidget: Data?
-    /// The last widget write: nil when it worked, otherwise why it failed.
-    @ObservationIgnored private var widgetError: String?
-    @ObservationIgnored private var widgetReloads = 0
-    @ObservationIgnored private var lastWidgetKey: Data?
-    @ObservationIgnored private var lastWidgetReload = Date.distantPast
+    @ObservationIgnored private let widget = WidgetPublisher()
     /// The widget's emergency button: show the confirmation.
     var askEmergency = false
 
     /// Writes what the widget shows when it changed, and asks it to redraw.
-    private func updateWidget() {
-        let last = book.messages.last { !$0.outgoing && $0.state == .received && !$0.text.hasPrefix("📍") }
-        let window = TimeInterval(30 * 60)
-        let now = Date()
-        let on = friends.filter { $0.lastHeard.map { now.timeIntervalSince($0) < window } ?? false }.map { f -> (String, Double?) in
-            let call = f.heardAs.isEmpty ? f.call : f.heardAs
-            let d = stations[call].flatMap { s in myPosition.map { $0.distance(from: s.location) } }
-            return ((f.name.isEmpty ? call : f.name) + (stations[call].flatMap { distanceText(myPosition, $0) }.map { " " + $0 } ?? ""), d)
-        }.sorted { ($0.1 ?? .infinity) < ($1.1 ?? .infinity) }.map(\.0)
-        var s = WidgetSnapshot(radioUp: radioUp, radioConfigured: config.radioOn, internetUp: { if case .connected = isState { return true }; return false }(),
-                               lastFrom: last.map { m in m.sender.map { "\($0) in \(Room.title(m.peer))" } ?? show(m.peer) },
-                               lastText: last?.text, lastTime: last?.time, lastPeer: last?.peer, friendsOn: on, unread: book.unread(), emergency: config.emergency)
-        s.updated = .distantPast   // not part of the comparison
-        guard let d = try? JSONEncoder().encode(s), d != lastWidget else { return }
-        // iOS allows a widget some 40-70 reloads a day while the app is in the background (none counted while it's on
-        // screen). Status, messages and who is on the air go out at once (at most every 30 s); a friend's distance
-        // changing as someone drives only every 15 minutes.
-        var key = s
-        key.friendsOn = on.map { $0.split(separator: " ").first.map(String.init) ?? $0 }
-        let keyData = try? JSONEncoder().encode(key)
-        let since = now.timeIntervalSince(lastWidgetReload)
-        let important = keyData != lastWidgetKey
-        guard appActive || (important ? since >= 30 : since >= 15 * 60) else { return }
-        lastWidget = d
-        lastWidgetKey = keyData
-        lastWidgetReload = now
-        s.updated = now
-        widgetError = s.save()
-        if widgetError != nil { lastWidget = nil }   // try again next time
-        widgetReloads += 1
-        WidgetCenter.shared.reloadAllTimelines()
-    }
+    private func updateWidget() { widget.publish(widgetSnapshot(), appActive: appActive) }
 
     /// Links from the widget: aprspp://messages/PEER, aprspp://emergency.
     func open(url: URL) {
@@ -1091,44 +1079,25 @@ final class Engine {
             let row = WeatherRow(time: now, wx)
             // The same report often arrives through several paths: skip identical copies within two minutes.
             if let last = weather[call]?.last, now.timeIntervalSince(last.time) < 120, last.same(as: row) {} else {
-                weather[call, default: []].append(row); historyDirty = true
+                history.addWeather(call, row)
             }
         }
         if let t = Telemetry.parse(info) {
-            telemetry[src, default: []].append(TelemetryRow(time: now, seq: t.seq, values: t.values, bits: t.bits)); historyDirty = true
+            history.addTelemetry(src, TelemetryRow(time: now, seq: t.seq, values: t.values, bits: t.bits))
         }
         // PARM/UNIT/EQNS: a station describes its own telemetry in messages to itself.
         if case .message(let m) = pkt.data, m.addressee.uppercased() == src,
            let n = Telemetry.applyMeta((telemetryMeta[src] ?? TelemetryMeta()).core, m.text.ktTrimmed) {
-            telemetryMeta[src] = TelemetryMeta(names: n.names, units: n.units, eqns: n.eqns); historyDirty = true
+            history.setTelemetryMeta(src, TelemetryMeta(names: n.names, units: n.units, eqns: n.eqns))
         }
     }
 
-    private func loadHistory() {
-        var h = History.load()
-        h.trim(keepDays: config.keepDays, now: Date())
-        stations = h.stations; statuses = h.statuses; tracks = h.tracks; weather = h.weather
-        telemetry = h.telemetry; telemetryMeta = h.meta
-        packets = h.packets.reversed().compactMap { p in
-            guard let f = Ax25Frame.fromTnc2(p.line) else { return nil }
-            return PacketEntry(time: p.time, via: p.via, packet: Aprs.parse(f), line: p.line)
-        }.reversed()
-    }
-
     /// Trims and saves what's been heard (every minute when something changed, and when the app goes to the background).
-    func saveHistory(force: Bool = false) {
-        guard historyDirty || force else { return }
-        historyDirty = false
-        var h = History(stations: stations, statuses: statuses, tracks: tracks, weather: weather, telemetry: telemetry, meta: telemetryMeta,
-                        packets: packets.reversed().map { SavedPacket(time: $0.time, via: $0.via, line: $0.line) })
-        h.trim(keepDays: config.keepDays, now: Date())
-        stations = h.stations; statuses = h.statuses; tracks = h.tracks; weather = h.weather; telemetry = h.telemetry
-        h.save()
-    }
+    func saveHistory(force: Bool = false) { history.save(keepDays: config.keepDays, force: force) }
 
     /// Starts the map and logs afresh; messages too if [messages] (ones still being sent are kept).
     func clearHistory(messages: Bool) {
-        stations = [:]; statuses = [:]; tracks = [:]; weather = [:]; telemetry = [:]; telemetryMeta = [:]; packets = []
+        history.clear()
         emergencyAlerted = [:]
         if messages { book.clearAll(); book.save(); updateBadge() }
         saveHistory(force: true)
@@ -1488,7 +1457,7 @@ final class Engine {
         switch pkt.data {
         case .position(let p):
             let name = p.objectName ?? pkt.source
-            if p.killed { stations[name] = nil; return }
+            if p.killed { history.removeStation(name); return }
             if p.objectName == nil { checkProximity(name, lat: p.lat, lon: p.lon) }
             if p.emergency, Date().timeIntervalSince(emergencyAlerted[name] ?? .distantPast) > 600 {
                 emergencyAlerted[name] = Date()
@@ -1499,34 +1468,21 @@ final class Engine {
             if p.symbol == "_", let c = p.courseDeg, let s = p.speedKnots { comment = String(format: "%03d/%03d", c, s) + comment }
             let now = Date()
             let old = stations[name]
-            stations[name] = Station(
+            history.setStation(Station(
                 id: name, lat: p.lat, lon: p.lon, symbolTable: p.symbolTable, symbol: p.symbol,
                 comment: (p.emergency ? "🚨 EMERGENCY · " : "") + Aprs.tidyComment(comment, symbol: p.symbol),
                 courseDeg: p.symbol == "_" ? nil : p.courseDeg, speedKnots: p.symbol == "_" ? nil : p.speedKnots,
                 lastHeard: now, via: mergeVia(old, via, now), path: pkt.frame.path.joined(separator: ","), isObject: p.objectName != nil,
                 directAt: direct ? now : old?.directAt
-            )
-            // A track point when the station has moved (about 20 m) or every 10 minutes. iOS port: at most one
-            // every 15 s and the newest 2,000 per station. A tracker beaconing every second (KC4QLP-9, 2026-12-15)
-            // otherwise leaves thousands of points, and the map redraws them all on every packet.
-            // 0,0 is a tracker without a GPS fix, not a place it has been.
-            let last = tracks[name]?.last
-            if !(p.lat == 0 && p.lon == 0), last.map({ now.timeIntervalSince($0.time) >= Self.trackMinGap
-                          && (CLLocation(latitude: $0.lat, longitude: $0.lon).distance(from: CLLocation(latitude: p.lat, longitude: p.lon)) > 20
-                              || now.timeIntervalSince($0.time) > 600) }) ?? true {
-                tracks[name, default: []].append(TrackPoint(lat: p.lat, lon: p.lon, time: now))
-                if let c = tracks[name]?.count, c > Self.maxTrackPoints { tracks[name]?.removeFirst(c - Self.maxTrackPoints) }
-            }
-            historyDirty = true
+            ))
+            history.addTrackPoint(name, lat: p.lat, lon: p.lon, now: now)
         case .status(let text):
-            statuses[src] = text
-            if var s = stations[src] {
+            history.setStatus(src, text)
+            history.updateStation(src) { s in
                 let now = Date()
                 s.via = mergeVia(s, via, now); s.lastHeard = now
                 if direct { s.directAt = now }
-                stations[src] = s
             }
-            historyDirty = true
         case .message(let m):
             guard !config.blocked.contains(src) else { break }
             let to = m.addressee.uppercased()
@@ -1587,35 +1543,14 @@ final class Engine {
         UNUserNotificationCenter.current().setBadgeCount(book.unread())
     }
 
-    private func addPacket(_ e: PacketEntry) {
-        historyDirty = true
-        packets.insert(e, at: 0)
-        if packets.count > Self.maxPackets { packets.removeLast(packets.count - Self.maxPackets) }
-    }
+    private func addPacket(_ e: PacketEntry) { history.addPacket(e) }
 
-    /// Every 5 s: writes a memory log line each minute, and straight away when memory has grown 150 MB since the
-    /// last line (to catch a climb before iOS kills the app).
+    /// Every 5 s: the memory log (MemoryLog.swift).
     private func memoryCheck(minute: Bool) {
-        let mb = MemoryLog.footprintMB()
-        let climbing = mb > memLast.mb + 150
-        guard minute || climbing else { return }
-        let trackPoints = tracks.values.reduce(0) { $0 + $1.count }
-        let longest = tracks.max { $0.value.count < $1.value.count }
-        let line = "\(appActive ? "fg" : "bg")  mem \(mb) MB  threads \(MemoryLog.threadCount())  regions \(MemoryLog.regionCount())"
-            + "  since last: loc \(locationCount - memLast.loc) rf \(rfHeard - memLast.rf) inet \(isHeard - memLast.inet)"
-            + " map \(RenderCount.map - memLast.map) (bg \(RenderCount.mapInBackground - memLast.mapBg))"
-            + "  stations \(stations.count) trackpts \(trackPoints)" + (longest.map { " (most \($0.value.count) \($0.key))" } ?? "")
-            + "  packets \(packets.count) log \(log.count) msgs \(book.messages.count)"
-            + "  inet \(isState.label) radio \(radioState.label)" + (climbing && !minute ? "  CLIMBING" : "")
-        MemoryLog.write(line)
-        memLast = (mb, locationCount, rfHeard, isHeard, RenderCount.map, RenderCount.mapInBackground)
-        if mb > 1000 && !memWarned {
-            memWarned = true
-            note("Memory use is high (\(mb) MB). Please send the Diagnostics report (Settings).")
-        }
+        if let warning = memory.check(minute: minute, engine: self) { note(warning) }
     }
 
-    private func note(_ text: String) {
+    func note(_ text: String) {
         let stamp = Date().formatted(date: .omitted, time: .standard)
         log.insert("\(stamp)  \(text)", at: 0)
         if log.count > 200 { log.removeLast() }

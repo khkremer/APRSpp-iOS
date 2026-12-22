@@ -5,6 +5,7 @@ import SwiftUI
 
 struct MapScreen: View {
     @Environment(Engine.self) private var engine
+    @Environment(\.colorScheme) private var appScheme
     var openMessages: (String) -> Void
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selected: Station?
@@ -53,7 +54,7 @@ struct MapScreen: View {
                 ForEach(visible) { s in
                     Annotation(engine.show(s.id), coordinate: s.coordinate, anchor: .center) {
                         Button { selected = s } label: {
-                            Text(s.emoji).font(.title2)
+                            Text(engine.emoji(for: s)).font(.title2)
                                 .shadow(color: .white, radius: 2)
                         }
                         .buttonStyle(.plain)
@@ -80,6 +81,8 @@ struct MapScreen: View {
                     }
             )
             }
+            // Setup › Map colors: match the app, or always light or dark (APRS++ 1.0.11).
+            .environment(\.colorScheme, engine.config.mapColors == "light" ? .light : engine.config.mapColors == "dark" ? .dark : appScheme)
             .mapControls {
                 MapUserLocationButton()
                 MapCompass()
@@ -194,6 +197,7 @@ struct PlaceObjectSheet: View {
     @State private var useDate = false
     @State private var until = Date().addingTimeInterval(4 * 3600)
     @State private var interval = 10
+    @State private var times: Int?
 
     var body: some View {
         let clean = String(name.uppercased().filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == " " }.prefix(9)).trimmingCharacters(in: .whitespaces)
@@ -218,7 +222,17 @@ struct PlaceObjectSheet: View {
                     Toggle("At a date and time", isOn: $useDate)
                     if useDate { DatePicker("When", selection: $until, in: Date()...) }
                 }
-                Picker("Send it every", selection: $interval) { ForEach([5, 10, 30], id: \.self) { Text("\($0) min").tag($0) } }
+                Section {
+                    Picker("Send it", selection: $times) {
+                        ForEach([1, 2, 3, 5], id: \.self) { n in Text(n == 1 ? "Once" : "\(n) times").tag(Int?.some(n)) }
+                        Text("Until it's removed").tag(Int?.none)
+                    }
+                    if times != 1 { Picker("Every", selection: $interval) { ForEach([2, 5, 10, 20, 30], id: \.self) { Text("\($0) min").tag($0) } } }
+                } footer: {
+                    Text(times == nil ? "Sent every \(interval) min until it's removed or expires."
+                         : times == 1 ? "Sent once, now. It stays on other stations' maps for a while, as their apps allow."
+                         : "Sent \(times!) times, \(interval) min apart (the first one now), then it stops sending.")
+                }
                 if !engine.canSend { Text("Sending is off: it's saved and goes out once sending is on.").foregroundStyle(.red).font(.caption) }
             }
             .navigationTitle("Place an object")
@@ -228,7 +242,7 @@ struct PlaceObjectSheet: View {
                     Button("Place") {
                         let expires = useDate ? until : hours.map { Date().addingTimeInterval(Double($0) * 3600) }
                         engine.placeObject(MyObject(name: clean, lat: at.latitude, lon: at.longitude, symbol: symbol,
-                                                    comment: String(note.prefix(43)), expires: expires, intervalMin: interval))
+                                                    comment: String(note.prefix(43)), expires: expires, intervalMin: interval, sendsLeft: times))
                         dismiss()
                     }
                     .disabled(clean.isEmpty)
@@ -265,6 +279,11 @@ struct ObjectsSheet: View {
         if o.killsLeft > 0 { return "Being removed from everyone's maps…" }
         let sent = o.lastSent.map { "sent " + $0.formatted(.relative(presentation: .named)) } ?? "not sent yet"
         let until = o.expires.map { "until " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "until you remove it"
-        return "Every \(o.intervalMin) min · \(sent) · \(until). Swipe to remove."
+        let how = switch o.sendsLeft {
+        case nil: "Every \(o.intervalMin) min"
+        case 0: "Done sending"
+        case let left?: "\(left) more send\(left == 1 ? "" : "s"), every \(o.intervalMin) min"
+        }
+        return "\(how) · \(sent) · \(until). Swipe to remove."
     }
 }

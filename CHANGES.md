@@ -3,6 +3,31 @@
 APRS++ for iOS, by build. Each build is tagged in git (`build-<version>-<build>`), so the source of any build
 given out can be found. Upstream changes are in APRS++'s release notes on https://aprs.linology.tech.
 
+## Next build (branches engine-split and port-1.0.12, not merged yet)
+
+Follows APRS++ 1.0.12 (which includes 1.0.11).
+
+- Weather stations show what the weather is doing there (rain, snow, storm, wind, fog, freezing, hot, night,
+  sun) on the map, the station list, the status line and the widget. Station pages: touch a weather chart to see
+  that report; a rain chart; sunlight and snow from stations that send them. (APRS++ 1.0.12)
+- A TNC on the network (KISS over TCP: Dire Wolf, Graywolf) as the radio. (APRS++ 1.0.12)
+- Keep the screen on, and map colors (keep the map light or dark apart from the phone). (APRS++ 1.0.11, 1.0.12)
+- The station list remembers its sort and filter. (APRS++ 1.0.12)
+- Objects can be sent a set number of times (once, twice…). (APRS++ 1.0.12)
+- New widget: the nearest weather, friends with distance and when they were heard, a large size; the
+  emergency button is now only in the app. (APRS++ 1.0.11)
+- After iOS restarted the app in the background (a phone restart, for example), the app took itself to be on
+  screen and updated the widget far too often. Fixed.
+- The app asked iOS to redraw the widget about every 30 seconds in the background, also when nothing had changed,
+  which can use up what iOS allows in a day (0.1.1 and earlier too). Fixed.
+- Widget: with weather, a message and several friends the medium size was too full and lost its status line; it
+  now lists as many friends as fit.
+- When iOS restarted the app in the background, a notification asks to open it once: until then iOS doesn't let it
+  use location, so beacons stop and messages come late.
+- Settings and the Diagnostics report show the build number with the version.
+- Behind the scenes: history, widget and memory log moved out of the engine; the minute history save no longer
+  redraws the map.
+
 ## 0.1.1 (4), TestFlight public beta, 2026-12-21
 
 Follows APRS++ 1.0.10, like build 3.

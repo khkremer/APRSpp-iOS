@@ -50,7 +50,7 @@ struct StationScreen: View {
                 default: overview(s)
                 }
             }
-            .navigationTitle("\(s?.emoji ?? "📍")  \(engine.show(call))")
+            .navigationTitle("\(s.map { engine.emoji(for: $0) } ?? "📍")  \(engine.show(call))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
@@ -145,29 +145,50 @@ private struct TrackTab: View {
 
 private struct WeatherTab: View {
     let rows: [WeatherRow]
+    /// A time picked by touching any chart (APRS++ 1.0.12): every chart marks the report nearest to it, and the line
+    /// at the top shows that report.
+    @State private var picked: Date?
+
     var body: some View {
         let day = rows.filter { $0.time > Date().addingTimeInterval(-86400) }
+        let report = picked.flatMap { t in day.min { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) } }
         List {
-            if let last = rows.last { Section("Now") { Text(last.line).font(.headline) } }
-            Section("Last 24 hours") {
-                chart("Temperature \(Units.tempUnit)", day) { $0.tempF.map { Units.tempValue(f: Double($0)) } }
-                chart("Wind \(Units.speedUnit)", day) { $0.windMph.map { Units.mphToShown(Double($0)) } }
-                chart("Humidity %", day) { $0.humidity.map(Double.init) }
-                chart("Pressure mb", day) { $0.pressure.map { Double($0) / 10 } }
-                chart(Units.metric ? "Rain today, mm" : "Rain today, inches", day) { $0.rainToday.map { Units.metric ? Double($0) * 0.254 : Double($0) / 100 } }
+            if let r = report {
+                Section("Report at \(r.time.formatted(date: .omitted, time: .shortened))") {
+                    Text(r.line).font(.headline)
+                    Button("Clear") { picked = nil }
+                }
+            } else if let last = rows.last { Section("Now") { Text(last.line).font(.headline) } }
+            Section {
+                chart("Temperature \(Units.tempUnit)", day, report) { $0.tempF.map { Units.tempValue(f: Double($0)) } }
+                chart("Wind \(Units.speedUnit)", day, report) { $0.windMph.map { Units.mphToShown(Double($0)) } }
+                chart("Humidity %", day, report) { $0.humidity.map(Double.init) }
+                chart("Pressure mb", day, report) { $0.pressure.map { Double($0) / 10 } }
+                chart("Rain last hour \(Units.rainUnit)", day, report) { $0.rain1h.map { Units.rainValue(hundredths: $0) } }
+            } header: {
+                Text(report == nil ? "Last 24 hours · touch a chart to see any report" : "Last 24 hours")
             }
         }
     }
 
-    @ViewBuilder private func chart(_ title: String, _ rows: [WeatherRow], _ value: (WeatherRow) -> Double?) -> some View {
+    @ViewBuilder private func chart(_ title: String, _ rows: [WeatherRow], _ report: WeatherRow?, _ value: (WeatherRow) -> Double?) -> some View {
         let pts = rows.compactMap { r in value(r).map { (r.time, $0) } }
+        // This chart's own point nearest the picked report (a station may skip a value in some reports).
+        let sel = report.flatMap { r in pts.min { abs($0.0.timeIntervalSince(r.time)) < abs($1.0.timeIntervalSince(r.time)) } }
         if pts.count >= 2 {
             VStack(alignment: .leading) {
-                Text("\(title) · now \(String(format: "%.1f", pts.last!.1))").font(.caption)
-                Chart(pts, id: \.0) { Point in
-                    LineMark(x: .value("Time", Point.0), y: .value(title, Point.1))
+                Text("\(title) · " + (sel.map { "at \($0.0.formatted(date: .omitted, time: .shortened)) \(String(format: "%.1f", $0.1))" }
+                                     ?? "now \(String(format: "%.1f", pts.last!.1))"))
+                    .font(.caption).fontWeight(sel != nil ? .semibold : .regular)
+                Chart {
+                    ForEach(pts, id: \.0) { p in LineMark(x: .value("Time", p.0), y: .value(title, p.1)) }
+                    if let sel {
+                        RuleMark(x: .value("Time", sel.0)).foregroundStyle(.secondary.opacity(0.5))
+                        PointMark(x: .value("Time", sel.0), y: .value(title, sel.1)).symbolSize(60)
+                    }
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
+                .chartXSelection(value: $picked)
                 .frame(height: 120)
             }
         }
@@ -222,8 +243,9 @@ struct StationsScreen: View {
     @Environment(Engine.self) private var engine
     var message: (String) -> Void
     @State private var query = ""
-    @State private var sort = "newest"
-    @State private var only = "all"
+    // The sort and filter stay as left, across screens and restarts (APRS++ 1.0.12).
+    @AppStorage("stations.sort") private var sort = "newest"
+    @AppStorage("stations.only") private var only = "all"
     @State private var selected: String?
 
     var body: some View {
@@ -250,7 +272,7 @@ struct StationsScreen: View {
                 List(sorted) { s in
                     Button { selected = s.id } label: {
                         HStack(alignment: .top) {
-                            Text(s.emoji).font(.title2).frame(minWidth: 36)
+                            Text(engine.emoji(for: s)).font(.title2).frame(minWidth: 36)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(engine.show(s.id) + (engine.friendFor(s.id) != nil ? " ⭐" : "")).font(.headline).foregroundStyle(.primary)
                                 let sub = [s.comment, engine.statuses[s.id] ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")

@@ -16,6 +16,8 @@ struct MyObject: Codable, Identifiable, Equatable {
     var expires: Date?
     var intervalMin = 10
     var lastSent: Date?
+    /// Sends still to go (counting the first), or nil to keep sending until it expires or is removed (APRS++ 1.0.12).
+    var sendsLeft: Int?
     /// Kill reports still to send; above 0 means it's being removed.
     var killsLeft = 0
 

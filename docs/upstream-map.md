@@ -3,7 +3,7 @@
 Where each file of APRS++ (Android, by Michael N4MAH) ended up in this port. `tools/upstream.sh` reads the
 tables below to list the Swift files to check after an upstream release, so keep one upstream file per row.
 
-Ported: v1.0.10
+Ported: v1.0.12
 
 The upstream releases are in a local git repo next to this one, `../upstream/aprsplus` (one commit and tag per
 source tarball from aprs.linology.tech/source.html). It isn't published: upstream has no public git repo, and the
@@ -54,15 +54,19 @@ Sources/APRSCore/Text.swift has no upstream file: it holds the helpers that let 
 
 ## App
 
-The Android app's code is spread differently here; several Swift files take parts of one Kotlin file.
+The Android app's code is spread differently here; several Swift files take parts of one Kotlin file. App/Engine.swift
+follows upstream's Engine.kt section by section; keep it that way, so upstream changes land in the same place. What
+Android does outside Engine.kt stays outside it here too: the database (App/History.swift), the widget
+(App/WidgetPublisher.swift), and the iOS-only memory log (App/MemoryLog.swift).
 
 | Upstream | Port |
 |---|---|
-| `app/data/Db.kt` | App/Engine.swift (Station), Sources/APRSCore/MessageBook.swift (Message), App/Friends.swift, App/MyObjects.swift, App/History.swift (positions, weather, telemetry) |
+| `app/data/Db.kt` | App/Engine.swift (Station), Sources/APRSCore/MessageBook.swift (Message), App/Friends.swift, App/MyObjects.swift, App/History.swift (HistoryStore: stations, tracks, weather, telemetry, packets) |
 | `app/data/Secrets.kt` | App/Keychain.swift |
 | `app/data/Settings.kt` | App/Config.swift |
 | `app/data/Tactical.kt` | Sources/APRSCore/Tactical.swift |
 | `app/data/Units.kt` | App/Units.swift |
+| `app/data/Backup.kt` | - backup and restore to a file (1.0.11); iPhone backups and Quick Start cover moving to a new phone |
 | `app/data/Updates.kt` | - update check for the Android APK |
 | `app/maps/` | - offline maps (see README) |
 | `app/radio/AprsService.kt` | App/Engine.swift (background, Quit), App/APRSppApp.swift (notifications) |
@@ -70,8 +74,8 @@ The Android app's code is spread differently here; several Swift files take part
 | `app/radio/Engine.kt` | App/Engine.swift, Sources/APRSCore/MessageBook.swift, Sources/APRSCore/Beacon.swift, Sources/APRSCore/AprsIs.swift (isFilter) |
 | `app/radio/Links.kt` | Sources/APRSCore/RadioLink.swift (RadioLink), App/AprsIsLink.swift, Sources/APRSCore/AprsIs.swift (AprsIsLink) |
 | `app/radio/MessageActionReceiver.kt` | App/Engine.swift (notification actions), App/APRSppApp.swift |
-| `app/radio/Transport.kt` | App/Bluetooth.swift (BleTransport; Bluetooth Classic isn't open to iOS apps) |
-| `app/ui/AprsWidget.kt` | Widget/APRSWidget.swift, Shared/WidgetSnapshot.swift, App/Engine.swift (updateWidget) |
+| `app/radio/Transport.kt` | App/Bluetooth.swift (BleTransport; Bluetooth Classic isn't open to iOS apps), App/TcpTnc.swift (TcpTransport) |
+| `app/ui/AprsWidget.kt` | Widget/APRSWidget.swift, Shared/WidgetSnapshot.swift, App/WidgetPublisher.swift |
 | `app/ui/Friends.kt` | App/FriendsScreen.swift |
 | `app/ui/Gps.kt` | App/RadioScreen.swift (RadioGpsSwitch); GpsDot, the GPS status in the top bar, is not ported |
 | `app/ui/Guided.kt` | App/ServicesScreens.swift |
@@ -82,6 +86,7 @@ The Android app's code is spread differently here; several Swift files take part
 | `app/ui/Screens.kt` | App/APRSppApp.swift (status line, Quit), App/MessagesScreen.swift, App/PacketsScreen.swift |
 | `app/ui/Setup.kt` | App/SettingsScreen.swift, App/RadioScreen.swift, Sources/APRSCore/AprsIs.swift (Symbols) |
 | `app/ui/Station.kt` | App/StationScreen.swift |
+| `app/ui/WxIcon.kt` | App/WxIcon.swift |
 | `app/ui/WxStatus.kt` | App/Engine.swift (nearestWeather), App/APRSppApp.swift |
 | `app-test/radio/RadioLinkTest.kt` | Tests/APRSCoreTests/RadioLinkTests.swift |
 | `app-test/ui/GpsSummaryTest.kt` | - tests GpsDot, not ported |
