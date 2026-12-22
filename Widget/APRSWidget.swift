@@ -23,12 +23,34 @@ struct Provider: TimelineProvider {
 /// Radio and internet status, the nearest weather, the last message, and friends heard recently (nearest first, with
 /// how long ago), as APRS++ 1.0.11's widget. A red line shows while the emergency beacon is on; the button for it
 /// lives in the app. Medium and large widgets list more friends; each opens their conversation.
+/// A widget can't scroll and cuts off what is too tall, so the fullest layout that fits is used: fewer friends when
+/// there is a lot to show, the text is large or the phone is small.
 struct WidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: Entry
 
+    /// How many friends to list, and whether with a title above them.
+    private struct Layout: Hashable { var rows: Int; var title: Bool }
+
+    private var layouts: [Layout] {
+        switch family {
+        case .systemLarge: return (0...8).reversed().map { Layout(rows: $0, title: $0 > 0) }
+        case .systemMedium: return [Layout(rows: 3, title: true), Layout(rows: 2, title: true), Layout(rows: 2, title: false),
+                                    Layout(rows: 1, title: false), Layout(rows: 0, title: false)]
+        default: return [Layout(rows: 0, title: false)]
+        }
+    }
+
     var body: some View {
-        let s = entry.s
+        ViewThatFits(in: .vertical) {
+            ForEach(layouts, id: \.self) { content(entry.s, $0) }
+        }
+        // Should even the shortest be too tall, lose the end and not the status line.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    private func content(_ s: WidgetSnapshot, _ layout: Layout) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 if s.radioConfigured { Text((s.radioUp ? "●" : "○") + " Radio") }
@@ -42,10 +64,17 @@ struct WidgetView: View {
             }
             if let icon = s.wxIcon, let line = s.wxLine {
                 HStack(spacing: 6) {
-                    Text(icon).font(family == .systemLarge ? .title : .title3)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(line).font(.caption).lineLimit(1)
-                        if let t = s.wxTime, family != .systemSmall { Ago(date: t).font(.caption2).foregroundStyle(.secondary) }
+                    Text(icon).font(family == .systemLarge ? .title : family == .systemMedium ? .body : .title3)
+                    if family == .systemMedium {
+                        // One line, to leave room for friends.
+                        Text(line).font(.caption).lineLimit(1).layoutPriority(1)
+                        Spacer(minLength: 4)
+                        if let t = s.wxTime { Ago(date: t).font(.caption2).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.secondary) }
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(line).font(.caption).lineLimit(1)
+                            if let t = s.wxTime, family == .systemLarge { Ago(date: t).font(.caption2).foregroundStyle(.secondary) }
+                        }
                     }
                 }
             }
@@ -59,26 +88,24 @@ struct WidgetView: View {
                         }
                         .font(.caption.bold())
                         // Medium: one line, so the weather and two friends fit; large has room for more.
-                        Text(s.lastText ?? "").font(.subheadline).lineLimit(family == .systemMedium ? 1 : 3)
+                        if let text = s.lastText, !text.isEmpty { Text(text).font(.subheadline).lineLimit(family == .systemMedium ? 1 : 3).multilineTextAlignment(.leading) }
                     } else {
                         Text("No messages yet").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
-            if family != .systemSmall { friends(s) }
-            Spacer(minLength: 0)
+            if layout.rows > 0 { friends(s, layout) }
         }
-        .containerBackground(.fill.tertiary, for: .widget)
     }
 
-    @ViewBuilder private func friends(_ s: WidgetSnapshot) -> some View {
-        let rows = family == .systemLarge ? 8 : 2
+    @ViewBuilder private func friends(_ s: WidgetSnapshot, _ layout: Layout) -> some View {
+        let more = s.friends.count - layout.rows
         Divider()
         if s.friends.isEmpty {
             Text("Friends on the air: none in the last 30 min").font(.caption2).foregroundStyle(.secondary)
         } else {
-            Text("Friends on the air").font(.caption2).foregroundStyle(.secondary)
-            ForEach(s.friends.prefix(rows), id: \.call) { f in
+            if layout.title { Text("Friends on the air" + (more > 0 ? " (\(more) more in the app)" : "")).font(.caption2).foregroundStyle(.secondary) }
+            ForEach(s.friends.prefix(layout.rows), id: \.call) { f in
                 Link(destination: URL(string: "aprspp://messages/" + (f.call.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""))!) {
                     HStack {
                         Text("⭐ " + f.name).lineLimit(1)
@@ -89,7 +116,6 @@ struct WidgetView: View {
                     .font(.caption)
                 }
             }
-            if s.friends.count > rows { Text("+\(s.friends.count - rows) more").font(.caption2).foregroundStyle(.secondary) }
         }
     }
 }
