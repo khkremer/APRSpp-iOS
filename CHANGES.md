@@ -16,6 +16,8 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
 - Objects can be sent a set number of times (once, twice…). (APRS++ 1.0.12)
 - New widget: the nearest weather, friends with distance and when they were heard, a large size; the
   emergency button is now only in the app. (APRS++ 1.0.11)
+- After iOS restarted the app in the background (a phone restart, for example), the app took itself to be on
+  screen and updated the widget far too often. Fixed.
 - Behind the scenes: history, widget and memory log moved out of the engine; the minute history save no longer
   redraws the map.
 

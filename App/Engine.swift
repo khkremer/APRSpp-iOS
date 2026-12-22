@@ -195,8 +195,9 @@ final class Engine {
     /// Show "Quit APRS++?" (the power button, Settings): quitting always asks first.
     var askQuit = false
 
-    /// The app is on screen (scene active); set by the app. For the memory log, and the map draws nothing while false.
-    var appActive = true
+    /// The app is on screen (scene active); set by the app. For the memory log and the widget's update budget, and the
+    /// map draws nothing while false. False until a scene is active: iOS can relaunch the app in the background.
+    var appActive = false
     @ObservationIgnored private let memory = MemoryMonitor()
 
     static let software = "APRSpp-iOS"

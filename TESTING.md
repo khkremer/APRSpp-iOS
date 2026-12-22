@@ -56,7 +56,10 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] "Keep running in the background" on: blue location pill; APRS-IS messages still arrive with the phone locked
 - [ ] Timed/smart beacons continue with the phone locked (check aprs.fi)
 - [ ] Setting off: no pill; an RF message via the radio still wakes the app and notifies
-- [ ] After iOS ends the app (or a phone restart): radio packets relaunch it in the background (hard to force; note if seen)
+- [x] 2026-12-21, seen with an iOS update at about 22:30: after the phone restarted, iOS started the app in the background by itself and the radio and APRS-IS reconnected
+- [ ] But until the app was opened (05:32) it only ran in short wake-ups, 3 to 21 minutes apart: no beacons (the iGate heard none from 22:14 to 05:32), no position. With "While Using" location permission iOS doesn't let it start location in the background. Decide: a notification asking to open the app, or the "Always" permission
+- [x] 2026-12-21: before the update, 6 hours without a restart: APRS-IS stayed connected, memory level (about 290 MB; 147 MB after the restart), the radio reconnected by itself in the background (21:23), beacons every 10 minutes on the iGate
+- [ ] A few hours in the background with the radio connected all the time (the 2026-12-21 night has only 1 hour of that before the update)
 
 ## Groups, bulletins, RF groups
 - [ ] Join an ANSRVR group (e.g. a test group); "J GROUP" is sent and acked by ANSRVR; member time shows
@@ -201,7 +204,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] 2026-12-21: Place an object: "Once" sends it once (Objects list says "Done sending"); the iGate log shows one packet, then three when it was removed
 - [ ] Place an object: "2 times" every 2 min sends two; "Until it's removed" keeps sending
 - [x] 2026-12-21: Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
-- [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours)
+- [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours). 2026-12-22: 468 updates overnight, because after iOS started the app in the background it counted as on screen; fixed, check again
 - [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
 - [x] 2026-12-21: KISS over TCP on the phone, with Dire Wolf on the iGate (KISSPORT 8001): packets appear with via RF; after Dire Wolf was down for 20 s the app reconnected by itself, about 17 s after it was back
 
