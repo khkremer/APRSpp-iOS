@@ -21,7 +21,7 @@ Public beta (external testers, public link):
 7. External Testing → + group (e.g. "Public beta") → add the build → What to Test → Submit for Review
    (the first build takes a day or two; later builds of the same version are usually approved quickly).
    Submitted 2026-12-17 with build 3 (0.1.0 (3)); approved 2026-12-18.
-   0.1.1 (4) submitted 2026-12-21.
+   0.1.1 (4) submitted and approved 2026-12-21.
 8. Once approved: in the group, Enable Public Link, set a tester limit, and share the link.
    Done 2026-12-18: https://testflight.apple.com/join/HM2pxR2m (limit 100 testers).
 
