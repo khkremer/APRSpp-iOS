@@ -59,7 +59,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] 2026-12-21, seen with an iOS update at about 22:30: after the phone restarted, iOS started the app in the background by itself and the radio and APRS-IS reconnected
 - [ ] But until the app was opened (05:32) it only ran in short wake-ups, 3 to 21 minutes apart: no beacons (the iGate heard none from 22:14 to 05:32), no position. With "While Using" location permission iOS doesn't let it start location in the background. Now a notification asks to open the app
 - [x] Simulator, 2026-12-22 (background start imitated): the notification appears after 5 s, silent, with sound during an emergency beacon; opening the app removes it; none after a normal launch, after leaving the app within 5 s, or with "Keep running" off
-- [ ] Phone: restart it with the app running and the radio on, unlock, don't open APRS++: "APRS++ was restarted" appears; opening the app removes it and beacons go out again
+- [x] 2026-12-22, build 6 on the phone: after a restart iOS started the app by itself and the notification came; 10 s after opening the app the iGate heard a beacon
 - [x] 2026-12-21: before the update, 6 hours without a restart: APRS-IS stayed connected, memory level (about 290 MB; 147 MB after the restart), the radio reconnected by itself in the background (21:23), beacons every 10 minutes on the iGate
 - [ ] A few hours in the background with the radio connected all the time (the 2026-12-21 night has only 1 hour of that before the update)
 
