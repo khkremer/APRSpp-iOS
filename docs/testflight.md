@@ -88,7 +88,8 @@ Review notes:
        track, weather and packets. The Stations and Packets tabs list what was received.
 
     Messaging, beacons and the radio need a licensed callsign and are not needed for the review. Bluetooth is
-    used only to connect to the user's own radio or TNC; the microphone only for a USB audio interface (Digirig)
+    used only to connect to the user's own radio or TNC; the local network only if the user enters the address
+    of their own TNC (Settings > Radio > TNC on the network); the microphone only for a USB audio interface (Digirig)
     connected to a radio. Location is used to show nearby stations and, only when the user turns beaconing on,
     to send the user's position to the APRS network, which is public.
 
@@ -108,6 +109,37 @@ Review notes:
 ---
 
 ## What to Test (per build)
+
+0.2.0 (8) (public beta):
+
+    This version adds the features of APRS++ 1.0.11 and 1.0.12 for Android.
+
+    New:
+    - Weather stations show a picture of their weather (rain, snow, wind, sun...) on the map and in the
+      station list. On a station's page, touch a weather chart to see that report.
+    - Use a TNC on your network as the radio: Settings > Radio > TNC on the network (KISS over TCP, for
+      example Dire Wolf or Graywolf). iOS asks for access to your local network the first time.
+    - Settings > Map and screen: keep the screen on, and keep the map light or dark.
+    - Objects can be sent once, a set number of times, or until you remove them.
+    - The Home Screen widget shows the nearest weather and friends with their distance, and has a large size.
+      The emergency button is now only in the app.
+    - After your phone restarts, a notification asks you to open the app once. Until then iOS does not let it
+      send beacons, and messages can come late.
+
+    Fixed:
+    - The widget asked iOS for far too many updates and could stop updating later in the day.
+
+    Please try:
+    - The widget in all three sizes. Is anything cut off? Does it still update in the evening?
+    - Weather pictures: do they match the weather outside?
+    - Restart your phone with the radio on and wait a few minutes. Does the notification appear? iOS only
+      starts the app by itself if it was connected to a Bluetooth radio.
+    - If you have Dire Wolf, Graywolf or another KISS TNC on your network: does the app connect, and does it
+      reconnect after you restart the TNC?
+
+    To send feedback, take a screenshot in the app and share it through TestFlight, or write to
+    aprspp@khk.net. For radio problems, please include the diagnostics report (Settings > Diagnostics report >
+    Share). It contains your callsign and position.
 
 0.1.1 (4) (public beta):
 

@@ -3,7 +3,7 @@
 APRS++ for iOS, by build. Each build is tagged in git (`build-<version>-<build>`), so the source of any build
 given out can be found. Upstream changes are in APRS++'s release notes on https://aprs.linology.tech.
 
-## Next build (branches engine-split and port-1.0.12, not merged yet)
+## 0.2.0 (8), not uploaded yet
 
 Follows APRS++ 1.0.12 (which includes 1.0.11).
 

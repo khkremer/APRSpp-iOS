@@ -187,7 +187,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] Quit, leave the app, open it again from the Home Screen: still stopped (until iOS closed it in the meantime; then it starts normally)
 - [ ] Stations with alternate-table symbols show their own icons: LoRa iGates ("La") as 📶, not 🚑; \n as 🔺, \s as 🚢
 
-## Engine split (branch engine-split: history, widget and memory log moved out of Engine.swift)
+## Engine split (0.2.0: history, widget and memory log moved out of Engine.swift)
 - [x] Simulator, 2026-12-17: saved history loads (422 stations, 24k track points), is saved every minute, and the memory log keeps writing; map redraws about one per packet in the foreground (as before) and none in the background
 - [x] 2026-12-21: Phone: stations, messages and friends still there after updating from the master build
 - [ ] Phone: map, station pages (track, weather, telemetry), Packets and the Stations list look as before after a restart
@@ -195,7 +195,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] Widget: still follows radio/internet status and new messages in the background; Diagnostics shows "Widget: … N updates"
 - [ ] Diagnostics "== Memory ==" lines still list stations, track points and packets
 
-## APRS++ 1.0.11-1.0.12 changes (branch port-1.0.12)
+## APRS++ 1.0.11-1.0.12 changes (0.2.0)
 - [x] 2026-12-21: Weather stations on the map and in the station list show a weather picture (🌧️ 🌨️ 💨 🌙 ☀️ …) when their report is under 2 h old; older ones the plain weather symbol
 - [ ] At night, a calm dry weather station shows 🌙; by day 🌤️ (or ☀️/⛅/☁️ for stations that report sunlight)
 - [ ] Status line: the weather picture and "rain … /h" when it rains
@@ -208,6 +208,8 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] 2026-12-21: Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
 - [x] 2026-12-22: Widget too full (medium: weather, message, 4 friends; seen on the phone): fixed; checked all sizes in the simulator, also with an emergency, large text and the size of a small phone
 - [ ] Phone, build 7: medium widget with several friends on the air shows the status line and whole rows
+- [x] 2026-12-22, build 7: 20 widget updates in 35 minutes, several of them with the app open (build 6: 289 in 2 hours)
+- [x] 2026-12-22: messages both ways with an FTX-1 over the radio, each acknowledged
 - [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours). 2026-12-22: 468 updates overnight, because after iOS started the app in the background it counted as on screen; fixed. Build 6: still 289 in 2 hours, because the check for changes compared JSON whose field order varies; fixed in build 7 (simulator: 11 a minute before, 0 after with nothing changing), check again
 - [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
 - [x] 2026-12-21: KISS over TCP on the phone, with Dire Wolf on the iGate (KISSPORT 8001): packets appear with via RF; after Dire Wolf was down for 20 s the app reconnected by itself, about 17 s after it was back
