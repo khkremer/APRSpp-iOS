@@ -61,7 +61,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] Simulator, 2026-12-22 (background start imitated): the notification appears after 5 s, silent, with sound during an emergency beacon; opening the app removes it; none after a normal launch, after leaving the app within 5 s, or with "Keep running" off
 - [x] 2026-12-22, build 6 on the phone: after a restart iOS started the app by itself and the notification came; 10 s after opening the app the iGate heard a beacon
 - [x] 2026-12-21: before the update, 6 hours without a restart: APRS-IS stayed connected, memory level (about 290 MB; 147 MB after the restart), the radio reconnected by itself in the background (21:23), beacons every 10 minutes on the iGate
-- [ ] A few hours in the background with the radio connected all the time (the 2026-12-21 night has only 1 hour of that before the update)
+- [x] 2026-12-22, build 6, 2 hours in the background, walking in and out of Bluetooth range: no restart, APRS-IS connected all the time, radio connected 101 of 116 minutes and back by itself after all five dropouts; all 23 packets the iGate heard from two other radios while the radio was connected arrived (2 more fell into dropouts); memory 142-231 MB in the background
 
 ## Groups, bulletins, RF groups
 - [ ] Join an ANSRVR group (e.g. a test group); "J GROUP" is sent and acked by ANSRVR; member time shows
@@ -208,7 +208,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] 2026-12-21: Widget (small, medium, large): weather line, last message, friends with distance and "… minutes ago"; tapping a friend opens their conversation; red line while the emergency beacon is on; no emergency button
 - [x] 2026-12-22: Widget too full (medium: weather, message, 4 friends; seen on the phone): fixed; checked all sizes in the simulator, also with an emergency, large text and the size of a small phone
 - [ ] Phone, build 7: medium widget with several friends on the air shows the status line and whole rows
-- [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours). 2026-12-22: 468 updates overnight, because after iOS started the app in the background it counted as on screen; fixed, check again
+- [ ] Widget keeps up in the background (Diagnostics "Widget: … N updates" stays reasonable over a few hours). 2026-12-22: 468 updates overnight, because after iOS started the app in the background it counted as on screen; fixed. Build 6: still 289 in 2 hours, because the check for changes compared JSON whose field order varies; fixed in build 7 (simulator: 11 a minute before, 0 after with nothing changing), check again
 - [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
 - [x] 2026-12-21: KISS over TCP on the phone, with Dire Wolf on the iGate (KISSPORT 8001): packets appear with via RF; after Dire Wolf was down for 20 s the app reconnected by itself, about 17 s after it was back
 

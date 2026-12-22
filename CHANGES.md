@@ -18,6 +18,8 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
   emergency button is now only in the app. (APRS++ 1.0.11)
 - After iOS restarted the app in the background (a phone restart, for example), the app took itself to be on
   screen and updated the widget far too often. Fixed.
+- The app asked iOS to redraw the widget about every 30 seconds in the background, also when nothing had changed,
+  which can use up what iOS allows in a day (0.1.1 and earlier too). Fixed.
 - Widget: with weather, a message and several friends the medium size was too full and lost its status line; it
   now lists as many friends as fit.
 - When iOS restarted the app in the background, a notification asks to open it once: until then iOS doesn't let it

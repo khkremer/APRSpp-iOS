@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the home-screen widget shows, written by the app into the shared App Group container.
-struct WidgetSnapshot: Codable {
+struct WidgetSnapshot: Codable, Equatable {
     static let appGroup = "group.radio.k5khk.aprspp"
 
     var radioUp = false

@@ -7,8 +7,10 @@ import WidgetKit
 /// screen), so this decides when a change is worth one.
 @MainActor
 final class WidgetPublisher {
-    private var lastSnapshot: Data?
-    private var lastKey: Data?
+    // Compared as values: the same snapshot encoded twice can differ, as JSONEncoder doesn't keep the order of the
+    // fields. (Comparing the JSON made nearly every check an "important" change: 289 updates in 2 hours.)
+    private var lastSnapshot: WidgetSnapshot?
+    private var lastKey: WidgetSnapshot?
     private var lastReload = Date.distantPast
     /// The last write: nil when it worked, otherwise why it failed.
     private(set) var error: String?
@@ -20,17 +22,16 @@ final class WidgetPublisher {
     func publish(_ snapshot: WidgetSnapshot, appActive: Bool, now: Date = Date()) {
         var s = snapshot
         s.updated = .distantPast   // not part of the comparison
-        guard let d = try? JSONEncoder().encode(s), d != lastSnapshot else { return }
+        guard s != lastSnapshot else { return }
         // What counts as "important": not friends' distances and times, nor the weather line (it changes with every report).
         var key = s
         key.friends = s.friends.map { WidgetSnapshot.Friend(name: $0.name, call: $0.call, distance: nil, heard: .distantPast) }
         key.wxLine = nil; key.wxTime = nil
-        let keyData = try? JSONEncoder().encode(key)
         let since = now.timeIntervalSince(lastReload)
-        let important = keyData != lastKey
+        let important = key != lastKey
         guard appActive || (important ? since >= 30 : since >= 15 * 60) else { return }
-        lastSnapshot = d
-        lastKey = keyData
+        lastSnapshot = s
+        lastKey = key
         lastReload = now
         s.updated = now
         error = s.save()
