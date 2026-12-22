@@ -198,10 +198,14 @@ final class Engine {
     /// The app is on screen (scene active); set by the app. For the memory log and the widget's update budget, and the
     /// map draws nothing while false. False until a scene is active: iOS can relaunch the app in the background.
     var appActive = false
+    /// The app has been on screen since it was started (also behind a permission question, when it isn't active).
+    @ObservationIgnored var wasOnScreen = false
     @ObservationIgnored private let memory = MemoryMonitor()
 
     static let software = "APRSpp-iOS"
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
+    /// With the build number, as in TestFlight: "0.1.1 (6)".
+    static var versionAndBuild: String { version + ((Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).map { " (\($0))" } ?? "") }
 
     var myCall: String { config.callsign.uppercased() }
     /// Sending is on and the callsign can log in with a passcode.
@@ -256,6 +260,7 @@ final class Engine {
         #endif
         reconnect()
         startTicker()
+        watchForBackgroundStart()
     }
 
     private func startTicker() {
@@ -958,7 +963,7 @@ final class Engine {
         var out: [String] = []
         func ago(_ t: Date?) -> String { t.map { "\(Int(Date().timeIntervalSince($0)))s ago" } ?? "never" }
         let c = config
-        out.append("APRS++ for iOS \(Self.version) · iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
+        out.append("APRS++ for iOS \(Self.versionAndBuild) · iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)")
         out.append("== Summary ==")
         out.append("Call sign: \(c.callsign.isEmpty ? "(not set)" : c.callsign)" + (!c.callsign.isEmpty && !Aprs.isValidCall(c.callsign) ? " — NOT VALID" : "")
                    + " · sending \(c.transmit ? "allowed" : "OFF") · routing \(c.routing)")
@@ -1545,7 +1550,7 @@ final class Engine {
         if let warning = memory.check(minute: minute, engine: self) { note(warning) }
     }
 
-    private func note(_ text: String) {
+    func note(_ text: String) {
         let stamp = Date().formatted(date: .omitted, time: .standard)
         log.insert("\(stamp)  \(text)", at: 0)
         if log.count > 200 { log.removeLast() }

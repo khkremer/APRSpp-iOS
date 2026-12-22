@@ -227,7 +227,7 @@ struct SettingsScreen: View {
                 } footer: { Text("For when something isn't working: a summary of every part of the station, to copy or share.") }
 
                 Section {
-                    LabeledContent("Version", value: Engine.version)
+                    LabeledContent("Version", value: Engine.versionAndBuild)
                     Link("N4MAH on QRZ (APRS++)", destination: URL(string: "https://www.qrz.com/db/N4MAH")!)
                     Link("K5KHK on QRZ (iOS port)", destination: URL(string: "https://www.qrz.com/db/K5KHK")!)
                     Link("APRS++ website", destination: URL(string: "https://aprs.linology.tech")!)

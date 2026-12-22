@@ -18,6 +18,7 @@ struct APRSppApp: App {
                 .onChange(of: scenePhase, initial: true) { old, phase in
                     appDelegate.engine.appActive = phase == .active
                     MemoryLog.write("scene \(phase == .active ? "active" : phase == .background ? "background" : "inactive")  mem \(MemoryLog.footprintMB()) MB")
+                    if phase != .background { appDelegate.engine.cameOnScreen() }
                     if phase == .active { appDelegate.engine.becameActive() }
                     if phase == .background, old != phase { appDelegate.engine.saveHistory(force: true) }
                 }

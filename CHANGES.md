@@ -18,6 +18,9 @@ Follows APRS++ 1.0.12 (which includes 1.0.11).
   emergency button is now only in the app. (APRS++ 1.0.11)
 - After iOS restarted the app in the background (a phone restart, for example), the app took itself to be on
   screen and updated the widget far too often. Fixed.
+- When iOS restarted the app in the background, a notification asks to open it once: until then iOS doesn't let it
+  use location, so beacons stop and messages come late.
+- Settings and the Diagnostics report show the build number with the version.
 - Behind the scenes: history, widget and memory log moved out of the engine; the minute history save no longer
   redraws the map.
 
