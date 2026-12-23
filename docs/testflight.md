@@ -25,6 +25,15 @@ Public beta (external testers, public link):
 8. Once approved: in the group, Enable Public Link, set a tester limit, and share the link.
    Done 2026-12-18: https://testflight.apple.com/join/HM2pxR2m (limit 100 testers).
 
+For 0.2.0 (8), a new version, so Apple reviews it again:
+1. Xcode, on master: Product → Archive; check that the Organizer shows 0.2.0 (8), then Distribute App → App Store
+   Connect → Upload.
+2. TestFlight tab → Test Information: replace the Beta App Description and the review notes with the texts below. New
+   in both: the TNC on the network, which is also why iOS now asks for the local network.
+3. External Testing → Public beta → add build 0.2.0 (8) → paste What to Test for 0.2.0 (8) → Submit for Review.
+4. Tag the uploaded commit `build-0.2.0-8`, then raise `CURRENT_PROJECT_VERSION` to 9.
+5. Once approved: `tools/update_web.sh` (the guide describes 0.2.0, so not earlier). The public link stays the same.
+
 Before the first external build:
 - Done (2026-12-17): the source is public at https://github.com/khkremer/APRSpp-iOS and linked from the About screen
   (N4MAH's permission requires the source to stay available under the GPL; see `NOTICE`).
@@ -45,6 +54,7 @@ It works through a radio and/or the internet (APRS-IS):
 
 - Bluetooth LE radios with the BTECH/Benshi protocol: BTECH UV-PRO, Radioddity GA-5WB, Vero VR-N76 and relatives
 - Bluetooth LE KISS TNCs
+- KISS TNCs on your network, such as Dire Wolf or Graywolf on a Raspberry Pi
 - Any radio through a Digirig or other USB audio interface (VOX keying)
 - APRS-IS over the internet, with no radio at all
 
@@ -89,9 +99,9 @@ Review notes:
 
     Messaging, beacons and the radio need a licensed callsign and are not needed for the review. Bluetooth is
     used only to connect to the user's own radio or TNC; the local network only if the user enters the address
-    of their own TNC (Settings > Radio > TNC on the network); the microphone only for a USB audio interface (Digirig)
-    connected to a radio. Location is used to show nearby stations and, only when the user turns beaconing on,
-    to send the user's position to the APRS network, which is public.
+    of their own TNC (Settings > Radio > Radio type > TNC on the network); the microphone only for a USB
+    audio interface (Digirig) connected to a radio. Location is used to show nearby stations and, only when
+    the user turns beaconing on, to send the user's position to the APRS network, which is public.
 
     Background modes: "location" keeps the station running with the screen off (receiving, message retries,
     position beacons while driving) when the user turns on Settings > Keep running in the background; it
@@ -117,23 +127,27 @@ Review notes:
     New:
     - Weather stations show a picture of their weather (rain, snow, wind, sun...) on the map and in the
       station list. On a station's page, touch a weather chart to see that report.
-    - Use a TNC on your network as the radio: Settings > Radio > TNC on the network (KISS over TCP, for
-      example Dire Wolf or Graywolf). iOS asks for access to your local network the first time.
+    - Use a TNC on your network as the radio: Settings > Radio > Radio type > TNC on the network (KISS over
+      TCP, for example Dire Wolf or Graywolf). iOS asks for access to your local network the first time.
     - Settings > Map and screen: keep the screen on, and keep the map light or dark.
     - Objects can be sent once, a set number of times, or until you remove them.
+    - The Stations tab remembers its sort order and filter.
     - The Home Screen widget shows the nearest weather and friends with their distance, and has a large size.
       The emergency button is now only in the app.
     - After your phone restarts, a notification asks you to open the app once. Until then iOS does not let it
       send beacons, and messages can come late.
+    - Settings and the diagnostics report show the build number.
 
     Fixed:
     - The widget asked iOS for far too many updates and could stop updating later in the day.
 
     Please try:
     - The widget in all three sizes. Is anything cut off? Does it still update in the evening?
-    - Weather pictures: do they match the weather outside?
-    - Restart your phone with the radio on and wait a few minutes. Does the notification appear? iOS only
-      starts the app by itself if it was connected to a Bluetooth radio.
+    - Weather pictures: do they match the weather outside, also at night?
+    - Place an object that is sent 2 times, and one that is sent until you remove it. Does each do that?
+    - With Settings > Keep running in the background on, restart your phone with the radio on, unlock it and
+      wait a few minutes. Does the notification appear? iOS only starts the app by itself if it was connected
+      to a Bluetooth radio.
     - If you have Dire Wolf, Graywolf or another KISS TNC on your network: does the app connect, and does it
       reconnect after you restart the TNC?
 
@@ -202,12 +216,14 @@ First external build:
 
 ## Public link: text to post (forums, groups.io, club lists)
 
+Until 0.2.0 is approved, leave out "KISS TNCs on your network (Dire Wolf, Graywolf)": 0.1.1 doesn't have it.
+
     APRS++ for iOS public beta
 
     APRS++, N4MAH's free APRS app for Android, now has an iPhone version, and the public beta is open on
     TestFlight. It works with Bluetooth LE radios (BTECH UV-PRO, Radioddity GA-5WB, Vero VR-N76 and relatives),
-    Bluetooth LE KISS TNCs, a Digirig, or just the internet (APRS-IS). It's free and open source, with no ads
-    and no account.
+    Bluetooth LE KISS TNCs, KISS TNCs on your network (Dire Wolf, Graywolf), a Digirig, or just the internet
+    (APRS-IS). It's free and open source, with no ads and no account.
 
     Join from your iPhone: https://testflight.apple.com/join/HM2pxR2m
     User guide: https://khk.net/apps/aprspp/
