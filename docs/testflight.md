@@ -22,6 +22,7 @@ Public beta (external testers, public link):
    (the first build takes a day or two; later builds of the same version are usually approved quickly).
    Submitted 2026-12-17 with build 3 (0.1.0 (3)); approved 2026-12-18.
    0.1.1 (4) submitted and approved 2026-12-21.
+   0.2.0 (8) submitted 2026-12-23.
 8. Once approved: in the group, Enable Public Link, set a tester limit, and share the link.
    Done 2026-12-18: https://testflight.apple.com/join/HM2pxR2m (limit 100 testers).
 
@@ -31,7 +32,7 @@ For 0.2.0 (8), a new version, so Apple reviews it again:
 2. TestFlight tab → Test Information: replace the Beta App Description and the review notes with the texts below. New
    in both: the TNC on the network, which is also why iOS now asks for the local network.
 3. External Testing → Public beta → add build 0.2.0 (8) → paste What to Test for 0.2.0 (8) → Submit for Review.
-4. Tag the uploaded commit `build-0.2.0-8`, then raise `CURRENT_PROJECT_VERSION` to 9.
+4. Tag the uploaded commit `build-0.2.0-8`, then raise `CURRENT_PROJECT_VERSION` to 9. Steps 1 to 4 done 2026-12-23.
 5. Once approved: `tools/update_web.sh` (the guide describes 0.2.0, so not earlier). The public link stays the same.
 
 Before the first external build:
