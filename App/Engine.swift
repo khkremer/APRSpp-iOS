@@ -200,6 +200,8 @@ final class Engine {
     var appActive = false
     /// The app has been on screen since it was started (also behind a permission question, when it isn't active).
     @ObservationIgnored var wasOnScreen = false
+    /// Stopped because iOS started the app again after the user had closed it; opening it starts everything.
+    @ObservationIgnored var stoppedAfterClose = false
     @ObservationIgnored private let memory = MemoryMonitor()
 
     static let software = "APRSpp-iOS"
@@ -303,7 +305,8 @@ final class Engine {
         }
     }
 
-    private func shutDown() {
+    /// [why] goes to the log.
+    func shutDown(_ why: String = "Quit") {
         guard !stopped else { return }
         stopped = true
         ticker?.cancel(); ticker = nil
@@ -318,8 +321,8 @@ final class Engine {
         saveHistory(force: true)
         book.save()
         updateWidget()
-        note("Quit: radio, internet, GPS and beacons stopped")
-        MemoryLog.write("quit  mem \(MemoryLog.footprintMB()) MB")
+        note("\(why): radio, internet, GPS and beacons stopped")
+        MemoryLog.write("\(why.lowercased())  mem \(MemoryLog.footprintMB()) MB")
     }
 
     /// Start after Quit.
@@ -540,6 +543,7 @@ final class Engine {
     private func radioSession(_ link: RadioLink) async {
         var info = RadioInfo()
         if let d = await link.ask(Benshi.GET_DEV_INFO, Benshi.DEV_INFO_BODY) { info.dev = DevInfo.parse(d) }
+        guard radioLink === link else { return }   // the connection dropped, which says nothing about the KISS TNC
         if info.dev == nil { note("Radio didn't answer the device-info request; is its KISS TNC still on? (Then choose KISS.)") }
         if let d = await link.ask(Benshi.READ_SETTINGS) { info.settings = RadioSettings.parse(d) }
         if let d = await link.ask(Benshi.READ_BSS_SETTINGS, Benshi.BSS_BODY) { info.bss = BssInfo.parse(d) }
@@ -976,7 +980,7 @@ final class Engine {
         out.append("Digipeater: \(c.digipeater)" + (c.digipeater != "off" ? " · relayed \(relayCount)" : ""))
         out.append("Messages: \(book.messages.count) stored, \(book.messages.filter(\.pending).count) being sent · retries every \(c.retryStepS) s, \(c.maxTries) copies")
         if !WidgetSnapshot.available { out.append("Widget: not working — this build isn't signed with the App Group (Signing & Capabilities in Xcode)") }
-        else { out.append("Widget: \(WidgetSnapshot.fileInfo) · \(widget.reloads) updates" + (widget.error.map { " · WRITE FAILED: \($0)" } ?? "")) }
+        else { out.append("Widget: \(WidgetSnapshot.fileInfo) · \(widget.summary)" + (widget.error.map { " · WRITE FAILED: \($0)" } ?? "")) }
         out.append("Stations: \(stations.count) · friends \(friends.count) · objects \(objects.count)")
         if let i = radioInfo {
             out.append("")

@@ -83,6 +83,9 @@ enum MemoryLog {
         }
     }
 
+    /// Waits until everything is written: the app is about to end.
+    static func flush() { queue.sync {} }
+
     /// The last [n] lines, newest last.
     static func tail(_ n: Int) -> [String] {
         queue.sync {

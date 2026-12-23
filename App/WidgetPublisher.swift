@@ -15,6 +15,9 @@ final class WidgetPublisher {
     /// The last write: nil when it worked, otherwise why it failed.
     private(set) var error: String?
     private(set) var reloads = 0
+    /// What the updates were for, for the Diagnostics report. One update can have several reasons.
+    private var reasons: [String: Int] = [:]
+    private let since = Date()
 
     /// Writes [s] and asks the widget to redraw, when it changed and the budget allows. Status, messages, who is on the
     /// air and the weather picture go out at once (at most every 30 s); a friend's distance or the weather figures
@@ -27,9 +30,10 @@ final class WidgetPublisher {
         var key = s
         key.friends = s.friends.map { WidgetSnapshot.Friend(name: $0.name, call: $0.call, distance: nil, heard: .distantPast) }
         key.wxLine = nil; key.wxTime = nil
-        let since = now.timeIntervalSince(lastReload)
+        let waited = now.timeIntervalSince(lastReload)
         let important = key != lastKey
-        guard appActive || (important ? since >= 30 : since >= 15 * 60) else { return }
+        guard appActive || (important ? waited >= 30 : waited >= 15 * 60) else { return }
+        for why in Self.reasons(from: lastKey, to: key) { reasons[why, default: 0] += 1 }
         lastSnapshot = s
         lastKey = key
         lastReload = now
@@ -38,6 +42,27 @@ final class WidgetPublisher {
         if error != nil { lastSnapshot = nil }   // try again next time
         reloads += 1
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// "300 updates since Dec 23 at 2:29 AM (friends 90, distances and weather figures 60, radio 52)"
+    var summary: String {
+        let list = reasons.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        return "\(reloads) updates since \(since.formatted(date: .abbreviated, time: .shortened))" + (list.isEmpty ? "" : " (\(list))")
+    }
+
+    /// What differs between two snapshots, both without distances, times and weather figures.
+    private static func reasons(from old: WidgetSnapshot?, to new: WidgetSnapshot) -> [String] {
+        guard let old else { return ["start"] }
+        var out: [String] = []
+        if old.radioUp != new.radioUp || old.radioConfigured != new.radioConfigured { out.append("radio") }
+        if old.internetUp != new.internetUp { out.append("internet") }
+        if (old.lastFrom, old.lastText, old.lastPeer) != (new.lastFrom, new.lastText, new.lastPeer) || old.lastTime != new.lastTime || old.unread != new.unread { out.append("messages") }
+        if old.friends != new.friends {
+            out.append(Set(old.friends.map(\.call)) == Set(new.friends.map(\.call)) ? "order of friends" : "friends")
+        }
+        if old.wxIcon != new.wxIcon { out.append("weather picture") }
+        if old.emergency != new.emergency { out.append("emergency") }
+        return out.isEmpty ? ["distances and weather figures"] : out
     }
 }
 

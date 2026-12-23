@@ -216,6 +216,14 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] KISS over TCP, Mac test 2026-12-18: connects, decodes frames from a KISS server, reports a hang-up and a refused connection
 - [x] 2026-12-21: KISS over TCP on the phone, with Dire Wolf on the iGate (KISSPORT 8001): packets appear with via RF; after Dire Wolf was down for 20 s the app reconnected by itself, about 17 s after it was back
 
+## 0.2.0 (9)
+- [x] 2026-12-23, simulator: started in the background after being closed: stops, and opening it starts everything again; after a phone restart or an app update since then, or when it wasn't closed: goes on as before
+- [ ] Phone, GA-5WB connected: swipe the app away; the memory log says "closed while running". Hours later no "APRS++ was restarted" notification; if iOS started the app, the log says "closed by you before", and nothing after it
+- [ ] Same, but restart the phone after swiping: the notification does appear if iOS starts the app
+- [ ] Quit (power button), then leave the phone overnight: iOS doesn't start the app again
+- [ ] Diagnostics after some hours: "Widget: … updates since … (friends …, radio …)"; what causes most of them?
+- [ ] Radio at the edge of its range: a dropped connection no longer asks about the KISS TNC
+
 ## Show stations heard in the last (APRS++ setting)
 - [ ] Settings → History → "Show stations heard in the last" 15 minutes: older stations and their trails leave the map, the Stations list and the counts; friends stay; "Everything kept" brings them back
 - [ ] With it set, a station leaves by itself when its time is up, also when nothing new is heard

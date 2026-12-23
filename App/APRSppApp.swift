@@ -47,6 +47,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// Swiped away in the app switcher while running (iOS doesn't call this for a suspended app).
+    func applicationWillTerminate(_ application: UIApplication) {
+        engine.closedByUser()
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
     }
