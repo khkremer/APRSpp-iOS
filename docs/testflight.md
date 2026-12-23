@@ -22,7 +22,7 @@ Public beta (external testers, public link):
    (the first build takes a day or two; later builds of the same version are usually approved quickly).
    Submitted 2026-12-17 with build 3 (0.1.0 (3)); approved 2026-12-18.
    0.1.1 (4) submitted and approved 2026-12-21.
-   0.2.0 (8) submitted 2026-12-23.
+   0.2.0 (8) submitted and approved 2026-12-23.
 8. Once approved: in the group, Enable Public Link, set a tester limit, and share the link.
    Done 2026-12-18: https://testflight.apple.com/join/HM2pxR2m (limit 100 testers).
 
@@ -216,8 +216,6 @@ First external build:
     keys the radio by VOX only.
 
 ## Public link: text to post (forums, groups.io, club lists)
-
-Until 0.2.0 is approved, leave out "KISS TNCs on your network (Dire Wolf, Graywolf)": 0.1.1 doesn't have it.
 
     APRS++ for iOS public beta
 

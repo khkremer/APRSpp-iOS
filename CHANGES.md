@@ -3,7 +3,7 @@
 APRS++ for iOS, by build. Each build is tagged in git (`build-<version>-<build>`), so the source of any build
 given out can be found. Upstream changes are in APRS++'s release notes on https://aprs.linology.tech.
 
-## 0.2.0 (8), TestFlight public beta, submitted 2026-12-23
+## 0.2.0 (8), TestFlight public beta, 2026-12-23
 
 Follows APRS++ 1.0.12 (which includes 1.0.11).
 
