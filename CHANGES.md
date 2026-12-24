@@ -8,6 +8,8 @@ given out can be found. Upstream changes are in APRS++'s release notes on https:
 - Swiping the app away now keeps it off. iOS can start the app again by itself hours later, for the Bluetooth radio;
   the app then ran in short wake-ups and asked to be opened. It now stops and gives up the radio connection. Opening
   it starts everything, as before. After a phone restart or an app update it still asks to be opened.
+- After Quit the app stays stopped until you tap Start APRS++. Before, opening it started everything again when iOS
+  had ended the app in the meantime, also by a stray tap on the icon or the widget.
 - The note "Radio didn't answer the device-info request; is its KISS TNC still on?" no longer appears when the
   connection had just dropped.
 - Diagnostics report: the widget line shows since when it counts and what the updates were for.

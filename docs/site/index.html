@@ -285,7 +285,7 @@
 <p>After the phone restarts, for example for an iOS update, iOS may start APRS++ again by itself, but it can't send beacons or receive messages reliably until you open it. A notification reminds you.</p>
 <p>With it off, the app pauses when you leave it. A connected Bluetooth radio still wakes it for incoming packets and messages; APRS-IS and timed beacons wait until you come back.</p>
 
-<p><strong>Quit</strong> (the power button at the right of the status line, or Settings → Quit APRS++…) stops everything: the radio and internet connections, GPS, beacons, message retries and notifications. It asks first, and tells you if messages are still waiting to be delivered (they go out after you start again) or if the emergency beacon is on (quitting ends it). iOS doesn't let an app close itself, so APRS++ then shows a stopped screen with a <strong>Start APRS++</strong> button. Opening the app again after iOS has closed it also starts everything normally.</p>
+<p><strong>Quit</strong> (the power button at the right of the status line, or Settings → Quit APRS++…) stops everything: the radio and internet connections, GPS, beacons, message retries and notifications. It asks first, and tells you if messages are still waiting to be delivered (they go out after you start again) or if the emergency beacon is on (quitting ends it). iOS doesn't let an app close itself, so APRS++ then shows a stopped screen with a <strong>Start APRS++</strong> button. It stays stopped until you tap it, also when you open the app much later or after the phone restarted.</p>
 
 <div class="warn"><p><strong>Swiping the app away stops it.</strong> iOS ends an app that is swiped up in the app switcher. Leave APRS++ in the app switcher to keep it running. To turn it off, to save battery for example, use <strong>Quit</strong>: after a swipe, iOS can start the app again by itself if it was connected to a Bluetooth radio.</p></div>
 
@@ -331,7 +331,7 @@
     <tr><td>Digirig PTT by serial line or CM108</td><td>VOX only</td></tr>
     <tr><td>Update check</td><td>Updates come through TestFlight or the App Store</td></tr>
     <tr><td>Setup screen</td><td>Settings tab</td></tr>
-    <tr><td>Quit closes the app</td><td>Quit stops everything and shows a Start button (iOS apps can't close themselves)</td></tr>
+    <tr><td>Quit closes the app</td><td>Quit stops everything until you tap Start; opening the app is not enough (iOS apps can't close themselves)</td></tr>
     <tr><td>Backup and restore to a file</td><td>Not in the app: an iPhone backup (iCloud or a computer) or Quick Start brings APRS++'s settings, friends and messages to a new phone. Type the Winlink password again.</td></tr>
 </table>
 

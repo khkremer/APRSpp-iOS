@@ -190,8 +190,11 @@ final class Engine {
 
     /// After Quit (APRS++ 1.0.10): radio, internet, GPS, beacons and retries are off until Start, and the app
     /// shows a stopped screen. iOS apps can't close themselves; left like this, iOS suspends the app with nothing
-    /// running. The next launch starts normally, as on Android.
+    /// running, and ends it at some point. Unlike on Android the next launch doesn't start everything: whether iOS had
+    /// ended the app can't be seen, and a stray tap on the icon or the widget would turn the beacons on again.
     private(set) var stopped = false
+    /// Quit is remembered until Start.
+    private static let quitKey = "quit"
     /// Show "Quit APRS++?" (the power button, Settings): quitting always asks first.
     var askQuit = false
 
@@ -227,7 +230,6 @@ final class Engine {
             Task { @MainActor in self?.audioRouteChanged() }
         }
         location.setFast(config.beaconMode == "smart" || config.emergency)
-        location.setBackground(config.keepRunning)
         location.onUpdate = { [weak self] loc in
             guard let self else { return }
             self.memory.locationCount += 1
@@ -236,13 +238,18 @@ final class Engine {
             self.updateFilter()
             self.checkSmartBeacon(loc)
         }
-        location.start()
         bluetooth.onStateChange = { [weak self] in
             // Bluetooth became ready (or was switched on again): connect if we should be and aren't.
             guard let self, !self.stopped, self.config.radioOn, self.radioLink == nil else { return }
             self.restartRadio()
         }
-        restartRadio()
+        if UserDefaults.standard.bool(forKey: Self.quitKey) {
+            stopped = true
+            note("Still stopped since Quit")
+            MemoryLog.write("launched, still stopped since quit")
+        } else {
+            run()
+        }
         #if DEBUG
         let screenshots = ProcessInfo.processInfo.arguments.contains("-screenshots")   // no permission prompt over them
         #else
@@ -260,9 +267,16 @@ final class Engine {
             }
         }
         #endif
+        if !stopped { watchForBackgroundStart() }
+    }
+
+    /// Turns everything on: at launch, and with Start after Quit.
+    private func run() {
+        location.setBackground(config.keepRunning)
+        location.start()
+        restartRadio()
         reconnect()
         startTicker()
-        watchForBackgroundStart()
     }
 
     private func startTicker() {
@@ -302,6 +316,7 @@ final class Engine {
         Task { @MainActor [weak self] in
             if wasEmergency { try? await Task.sleep(for: .seconds(2)) }
             self?.shutDown()
+            UserDefaults.standard.set(true, forKey: Self.quitKey)
         }
     }
 
@@ -329,13 +344,10 @@ final class Engine {
     func resume() {
         guard stopped else { return }
         stopped = false
+        UserDefaults.standard.removeObject(forKey: Self.quitKey)
         note("Started again")
         MemoryLog.write("start again")
-        location.setBackground(config.keepRunning)
-        location.start()
-        restartRadio()
-        reconnect()
-        startTicker()
+        run()
     }
 
     /// Back in the foreground: a link that died while suspended is replaced straight away.
@@ -1040,9 +1052,11 @@ final class Engine {
         case "show":
             // Debug builds only, for screenshots: aprspp://show/stations, aprspp://show/station/CALL, aprspp://show/radio.
             let parts = url.pathComponents.filter { $0 != "/" }
-            // show/quit: the Quit question; show/stopped: quit straight away (to test the stopped screen).
+            // show/quit: the Quit question; show/stopped: quit straight away, show/started:
+            // the Start button (to test the stopped screen).
             if parts == ["quit"] { askQuit = true; return }
             if parts == ["stopped"] { quit(); return }
+            if parts == ["started"] { resume(); return }
             show = parts.isEmpty ? nil : parts.joined(separator: "/")
         #endif
         default: break

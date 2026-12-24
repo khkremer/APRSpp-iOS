@@ -184,7 +184,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [ ] With a message not yet delivered, the question says it waits; after Start APRS++ it goes out
 - [ ] With the emergency beacon on, the question says quitting stops it; after Quit a normal beacon went out (aprs.fi shows no emergency) and it stays off after Start
 - [x] Start APRS++: APRS-IS connects, the radio reconnects, GPS and beacons resume
-- [x] Quit, leave the app, open it again from the Home Screen: still stopped (until iOS closed it in the meantime; then it starts normally)
+- [x] Quit, leave the app, open it again from the Home Screen: still stopped (build 9: also when iOS closed it in the meantime)
 - [ ] Stations with alternate-table symbols show their own icons: LoRa iGates ("La") as 📶, not 🚑; \n as 🔺, \s as 🚢
 
 ## Engine split (0.2.0: history, widget and memory log moved out of Engine.swift)
@@ -218,9 +218,11 @@ Run `xcodegen generate` before building whenever files were added.
 
 ## 0.2.0 (9)
 - [x] 2026-12-23, simulator: started in the background after being closed: stops, and opening it starts everything again; after a phone restart or an app update since then, or when it wasn't closed: goes on as before
+- [x] 2026-12-23, simulator: after Quit a new launch stays stopped, also in the background; Start turns everything on, and the launch after that is normal
 - [ ] Phone, GA-5WB connected: swipe the app away; the memory log says "closed while running". Hours later no "APRS++ was restarted" notification; if iOS started the app, the log says "closed by you before", and nothing after it
 - [ ] Same, but restart the phone after swiping: the notification does appear if iOS starts the app
 - [ ] Quit (power button), then leave the phone overnight: iOS doesn't start the app again. 2026-12-23, build 8: off for an hour after Quit (18:41 to 19:42, no beacons at the iGate, not started by iOS) until it came on screen again, which started everything
+- [ ] Quit, swipe the app away, open it again: "APRS++ is stopped", no beacon; Start APRS++ turns everything on, and after swiping and opening once more it starts normally
 - [ ] Diagnostics after some hours: "Widget: … updates since … (friends …, radio …)"; what causes most of them?
 - [ ] Radio at the edge of its range: a dropped connection no longer asks about the KISS TNC
 
