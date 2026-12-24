@@ -5,9 +5,10 @@ given out can be found. Upstream changes are in APRS++'s release notes on https:
 
 ## 0.2.0 (9), not uploaded yet
 
-- Swiping the app away now keeps it off. iOS can start the app again by itself hours later, for the Bluetooth radio;
-  the app then ran in short wake-ups and asked to be opened. It now stops and gives up the radio connection. Opening
-  it starts everything, as before. After a phone restart or an app update it still asks to be opened.
+- Swiping the app away now keeps it off. iOS could start the app again by itself later, probably because its location
+  session was still open; the app then ran in short wake-ups and asked to be opened. It now ends the session when it's
+  closed, and if iOS starts it all the same, it turns nothing on until you open it. After a phone restart or an app
+  update it still asks to be opened. An emergency beacon isn't stopped by this.
 - After Quit the app stays stopped until you tap Start APRS++. Before, opening it started everything again when iOS
   had ended the app in the meantime, also by a stray tap on the icon or the widget.
 - The note "Radio didn't answer the device-info request; is its KISS TNC still on?" no longer appears when the

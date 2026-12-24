@@ -203,8 +203,10 @@ final class Engine {
     var appActive = false
     /// The app has been on screen since it was started (also behind a permission question, when it isn't active).
     @ObservationIgnored var wasOnScreen = false
-    /// Stopped because iOS started the app again after the user had closed it; opening it starts everything.
+    /// Launched after the user had closed the app, and not on screen yet: opening it starts everything.
     @ObservationIgnored var stoppedAfterClose = false
+    /// Why iOS says it launched the app; for the log.
+    @ObservationIgnored var launchReason = "no reason given"
     @ObservationIgnored private let memory = MemoryMonitor()
 
     static let software = "APRSpp-iOS"
@@ -246,7 +248,10 @@ final class Engine {
         if UserDefaults.standard.bool(forKey: Self.quitKey) {
             stopped = true
             note("Still stopped since Quit")
-            MemoryLog.write("launched, still stopped since quit")
+            MemoryLog.write("launched, still stopped since quit (\(launchReason))")
+        } else if waitsForScreen {
+            stopped = true
+            stoppedAfterClose = true
         } else {
             run()
         }
@@ -267,7 +272,7 @@ final class Engine {
             }
         }
         #endif
-        if !stopped { watchForBackgroundStart() }
+        if !stopped || stoppedAfterClose { watchForBackgroundStart() }
     }
 
     /// Turns everything on: at launch, and with Start after Quit.
@@ -320,8 +325,7 @@ final class Engine {
         }
     }
 
-    /// [why] goes to the log.
-    func shutDown(_ why: String = "Quit") {
+    private func shutDown() {
         guard !stopped else { return }
         stopped = true
         ticker?.cancel(); ticker = nil
@@ -336,8 +340,8 @@ final class Engine {
         saveHistory(force: true)
         book.save()
         updateWidget()
-        note("\(why): radio, internet, GPS and beacons stopped")
-        MemoryLog.write("\(why.lowercased())  mem \(MemoryLog.footprintMB()) MB")
+        note("Quit: radio, internet, GPS and beacons stopped")
+        MemoryLog.write("quit  mem \(MemoryLog.footprintMB()) MB")
     }
 
     /// Start after Quit.

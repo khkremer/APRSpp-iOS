@@ -43,6 +43,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             UNNotificationCategory(identifier: "failed", actions: [retry, wait, stop], intentIdentifiers: []),
             UNNotificationCategory(identifier: "failed-waiting", actions: [retry, stop], intentIdentifiers: []),
         ])
+        if let keys = launchOptions?.keys, !keys.isEmpty {
+            engine.launchReason = keys.map { $0.rawValue.replacingOccurrences(of: "UIApplicationLaunchOptions", with: "") }.sorted().joined(separator: ", ")
+        }
         engine.start()
         return true
     }
@@ -110,7 +113,7 @@ struct ContentView: View {
         } message: {
             Text(quitMessage)
         }
-        .overlay { if engine.stopped { StoppedScreen() } }
+        .overlay { if engine.stopped && !engine.stoppedAfterClose { StoppedScreen() } }
         .confirmationDialog("Send emergency beacons?", isPresented: Binding(get: { engine.askEmergency }, set: { engine.askEmergency = $0 }), titleVisibility: .visible) {
             Button("Start emergency beacons", role: .destructive) { engine.setEmergency(true); tab = .map }
         } message: {

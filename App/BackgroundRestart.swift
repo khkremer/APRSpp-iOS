@@ -7,21 +7,29 @@ import UserNotifications
 /// location updates that keep it running, so it only gets a few seconds at a time: no beacons, and messages come
 /// late. Opening the app once puts everything right, so ask for that.
 ///
-/// iOS also does this after the user swiped the app away (seen 2026-12-22, five hours later). Then it's meant to be
-/// off: stop, which also gives up the radio connection, so iOS has no reason to start the app once more.
+/// iOS also does this after the user swiped the app away (seen 2026-12-22 and 2026-12-24). Apple says Bluetooth doesn't
+/// start an app again after that (TN3115), but a CLBackgroundActivitySession goes on without the app until it's
+/// ended, or until a launch that doesn't take it up again (its header file). So end it when the app is closed, and if
+/// iOS starts the app all the same, leave everything off until it's on screen.
 extension Engine {
     private static let restartNotice = "restarted"
+    #if DEBUG
+    private static var debugStartSeen = false
+    #endif
 
     /// Called at launch. Waits a moment: a launch by the user is on screen by then.
     func watchForBackgroundStart() {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(5))
             guard let self, self.startedWithoutScreen else { return }
-            MemoryLog.write("started by iOS in the background")
-            self.note("Started by iOS in the background")
-            if ClosedByUser.applies && !self.config.emergency {
-                self.stoppedAfterClose = true
-                self.shutDown("Closed by you before")
+            #if DEBUG
+            Self.debugStartSeen = true
+            #endif
+            MemoryLog.write("started by iOS in the background (\(self.launchReason))")
+            self.note("Started by iOS in the background (\(self.launchReason))")
+            if self.stoppedAfterClose {
+                MemoryLog.write("closed by you before: left off")
+                self.note("Closed by you before: radio, internet, GPS and beacons stay off")
                 return
             }
             guard let text = self.restartText else { return }
@@ -36,11 +44,15 @@ extension Engine {
         }
     }
 
+    /// The user closed the app, and this launch may be iOS's own: turn nothing on before it's on screen. An emergency
+    /// beacon goes on.
+    var waitsForScreen: Bool { ClosedByUser.applies && !config.emergency }
+
     /// The app came on screen: location, and so everything else, runs again.
     func cameOnScreen() {
         #if DEBUG
-        // "-backgroundStart": the simulator's first time on screen doesn't count, the next one does.
-        if ProcessInfo.processInfo.arguments.contains("-backgroundStart"), !wasOnScreen { wasOnScreen = true; return }
+        // "-backgroundStart": the simulator's first time on screen (inactive, then active) doesn't count, the next one does.
+        if ProcessInfo.processInfo.arguments.contains("-backgroundStart"), !Self.debugStartSeen { return }
         #endif
         wasOnScreen = true
         removeRestartNotice()
@@ -56,6 +68,8 @@ extension Engine {
         ClosedByUser.save()
         MemoryLog.write("closed while running  mem \(MemoryLog.footprintMB()) MB")
         MemoryLog.flush()
+        // Otherwise the location session goes on, and iOS starts the app again for it.
+        if !config.emergency { location.stop() }
     }
 
     private func removeRestartNotice() {
