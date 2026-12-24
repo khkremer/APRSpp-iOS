@@ -219,10 +219,10 @@ Run `xcodegen generate` before building whenever files were added.
 ## 0.2.0 (9)
 - [x] 2026-12-23, simulator: started in the background after being closed: stops, and opening it starts everything again; after a phone restart or an app update since then, or when it wasn't closed: goes on as before
 - [x] 2026-12-23, simulator: after Quit a new launch stays stopped, also in the background; Start turns everything on, and the launch after that is normal
-- [ ] Phone, GA-5WB connected: swipe the app away; the memory log says "closed while running". Hours later no "APRS++ was restarted" notification; if iOS started the app, the log says "closed by you before", and nothing after it
+- [ ] Phone, GA-5WB connected: swipe the app away; the memory log says "closed while running". Hours later no "APRS++ was restarted" notification; if iOS started the app, the log says "closed by you before", and nothing after it. 2026-12-24, so far: "closed while running" at 07:04:20; iOS started the app at 07:18 (the widget had been removed from the Home Screen around then), "closed by you before" right away, no beacon at the iGate. Still to see: that iOS leaves it alone for hours after that
 - [ ] Same, but restart the phone after swiping: the notification does appear if iOS starts the app
-- [ ] Quit (power button), then leave the phone overnight: iOS doesn't start the app again. 2026-12-23, build 8: off for an hour after Quit (18:41 to 19:42, no beacons at the iGate, not started by iOS) until it came on screen again, which started everything
-- [ ] Quit, swipe the app away, open it again: "APRS++ is stopped", no beacon; Start APRS++ turns everything on, and after swiping and opening once more it starts normally
+- [ ] Quit (power button), then leave the phone overnight: iOS doesn't start the app again. 2026-12-23, build 8: off for an hour after Quit (18:41 to 19:42, no beacons at the iGate, not started by iOS) until it came on screen again, which started everything. 2026-12-23 22:15 to 07:02, still build 8: off all night, the app stayed in memory. Not yet done with build 9
+- [x] 2026-12-24: Quit, swipe the app away, open it again: "APRS++ is stopped"; Start APRS++ turns everything on (radio and internet back within 5 s)
 - [ ] Diagnostics after some hours: "Widget: … updates since … (friends …, radio …)"; what causes most of them?
 - [ ] Radio at the edge of its range: a dropped connection no longer asks about the KISS TNC
 
