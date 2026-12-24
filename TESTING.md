@@ -220,7 +220,7 @@ Run `xcodegen generate` before building whenever files were added.
 - [x] 2026-12-23, simulator: started in the background after being closed: stops, and opening it starts everything again; after a phone restart or an app update since then, or when it wasn't closed: goes on as before
 - [ ] Phone, GA-5WB connected: swipe the app away; the memory log says "closed while running". Hours later no "APRS++ was restarted" notification; if iOS started the app, the log says "closed by you before", and nothing after it
 - [ ] Same, but restart the phone after swiping: the notification does appear if iOS starts the app
-- [ ] Quit (power button), then leave the phone overnight: iOS doesn't start the app again
+- [ ] Quit (power button), then leave the phone overnight: iOS doesn't start the app again. 2026-12-23, build 8: off for an hour after Quit (18:41 to 19:42, no beacons at the iGate, not started by iOS) until it came on screen again, which started everything
 - [ ] Diagnostics after some hours: "Widget: … updates since … (friends …, radio …)"; what causes most of them?
 - [ ] Radio at the edge of its range: a dropped connection no longer asks about the KISS TNC
 
