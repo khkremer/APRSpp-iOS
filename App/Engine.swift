@@ -252,6 +252,8 @@ final class Engine {
         } else if waitsForScreen {
             stopped = true
             stoppedAfterClose = true
+            // Now, not after the 5 s in watchForBackgroundStart: iOS may suspend the app before that.
+            MemoryLog.write("launched after being closed by you, off until on screen (\(launchReason))")
         } else {
             run()
         }
